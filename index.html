@@ -67,6 +67,53 @@
             border-color: rgba(216, 180, 254, 0.55);
             color: #f3e8ff;
         }
+        /* Custom range sliders for volume & progress */
+        input[type="range"].glass-range {
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 999px;
+            height: 4px;
+            outline: none;
+            cursor: pointer;
+        }
+        input[type="range"].glass-range::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 11px;
+            height: 11px;
+            border-radius: 50%;
+            background: #e879f9;
+            box-shadow: 0 0 8px rgba(232, 121, 249, 0.8);
+            cursor: pointer;
+        }
+        /* Glowing Warp Ring Gauge around pointer/touch */
+        #warp-gauge {
+            position: fixed;
+            pointer-events: none;
+            z-index: 25;
+            transform: translate(-50%, -50%) scale(0.75);
+            opacity: 0;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+        }
+        #warp-gauge.visible {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+        }
+        .warp-ring-svg {
+            filter: drop-shadow(0 0 10px rgba(217, 70, 239, 0.75));
+        }
+        /* Thin dark scrollbar for playlist drawer */
+        .custom-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.18);
+            border-radius: 999px;
+        }
     </style>
 </head>
 <body class="text-white antialiased">
@@ -74,22 +121,133 @@
     <!-- Full-Viewport Procedural Visual Canvas -->
     <canvas id="visual-canvas" aria-label="Lucid Vision Psychedelic Visual Canvas"></canvas>
 
-    <!-- Initial Intro Hint Overlay (auto-fades after 4 seconds) -->
-    <div id="intro-overlay" class="fixed inset-0 z-20 flex items-center justify-center pointer-events-none px-4 fade-transition">
-        <div class="glass-pill rounded-full px-6 py-3 sm:px-8 sm:py-3.5 text-center max-w-full">
-            <span class="font-display tracking-[0.22em] text-xs sm:text-sm font-semibold text-purple-200 uppercase">LUCID VISION</span>
-            <span class="mx-2 sm:mx-3 text-white/30">—</span>
-            <span class="text-xs sm:text-sm text-white/85 font-light tracking-wide">Press <kbd class="px-1.5 py-0.5 mx-0.5 text-[11px] font-medium bg-white/15 rounded border border-white/20">SPACE</kbd> or <span class="font-medium text-white">TAP</span> anywhere to shift realms</span>
+    <!-- Hold-to-Accelerate Warp Gauge (follows mouse/touch point) -->
+    <div id="warp-gauge" aria-hidden="true">
+        <div class="relative flex items-center justify-center w-24 h-24">
+            <svg class="warp-ring-svg w-24 h-24 -rotate-90" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="42" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="3"/>
+                <circle id="warp-ring-arc" cx="50" cy="50" r="42" fill="none" stroke="url(#warpGrad)" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="263.89" stroke-dashoffset="263.89"/>
+                <defs>
+                    <linearGradient id="warpGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#38bdf8"/>
+                        <stop offset="50%" stop-color="#e879f9"/>
+                        <stop offset="100%" stop-color="#f43f5e"/>
+                    </linearGradient>
+                </defs>
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                <span class="font-display text-[9px] tracking-[0.2em] text-fuchsia-200/80 uppercase">WARP</span>
+                <span id="warp-mult-text" class="font-display text-sm font-semibold text-white tracking-wider">1.0x</span>
+            </div>
         </div>
     </div>
 
-    <!-- Brief Realm Indicator (Bottom-Left, auto-fades after 2.5 seconds) -->
-    <div id="realm-toast" class="fixed bottom-5 left-5 z-20 pointer-events-none fade-transition ui-hidden">
-        <div class="glass-pill rounded-full px-4 py-2 flex items-center gap-2.5">
+    <!-- Initial Intro Hint Overlay (auto-fades after 4.5 seconds) -->
+    <div id="intro-overlay" class="fixed inset-0 z-20 flex items-center justify-center pointer-events-none px-4 fade-transition">
+        <div class="glass-pill rounded-full px-5 py-3 sm:px-8 sm:py-3.5 text-center max-w-full">
+            <span class="font-display tracking-[0.22em] text-xs sm:text-sm font-semibold text-purple-200 uppercase">LUCID VISION</span>
+            <span class="mx-2 text-white/30">—</span>
+            <span class="text-xs sm:text-sm text-white/85 font-light tracking-wide">
+                <kbd class="px-1.5 py-0.5 mx-0.5 text-[11px] font-medium bg-white/15 rounded border border-white/20">SPACE</kbd> / <span class="font-medium text-white">TAP</span> to shift realm
+                <span class="mx-1.5 text-fuchsia-300">•</span>
+                <span class="font-medium text-white">HOLD</span> to warp speed
+            </span>
+        </div>
+    </div>
+
+    <!-- Brief Realm Indicator (Top-Center, auto-fades after 2.5 seconds) -->
+    <div id="realm-toast" class="fixed top-5 left-1/2 -translate-x-1/2 z-20 pointer-events-none fade-transition ui-hidden">
+        <div class="glass-pill rounded-full px-4 py-2 flex items-center gap-2.5 whitespace-nowrap">
             <span class="w-2 h-2 rounded-full bg-fuchsia-400 animate-pulse shadow-[0_0_10px_#e879f9]"></span>
             <span id="realm-label" class="font-display text-[11px] sm:text-xs tracking-[0.18em] uppercase text-white/90 font-medium">
                 REALM #1024 · DMT HYPERSPACE
             </span>
+        </div>
+    </div>
+
+    <!-- Integrated Music Player & GitHub Playlist Drawer (Bottom-Left) -->
+    <div id="music-wrapper" class="fixed bottom-4 left-4 sm:bottom-5 sm:left-5 z-30 flex flex-col items-start gap-2.5 max-w-[calc(100vw-2rem)] sm:max-w-sm">
+        <!-- Expandable Playlist & GitHub Source Drawer -->
+        <div id="playlist-drawer" class="glass-pill rounded-2xl p-3.5 w-[calc(100vw-2rem)] sm:w-[360px] hidden fade-transition">
+            <div class="flex items-center justify-between mb-2.5">
+                <div class="flex items-center gap-2">
+                    <span class="font-display text-xs tracking-[0.18em] uppercase text-purple-200 font-semibold">Sonic Realms</span>
+                    <span id="playlist-source-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-white/75">Built-in Synth</span>
+                </div>
+                <button id="btn-close-drawer" class="ctrl-btn rounded-full p-1 text-white/60 hover:text-white" aria-label="Close Playlist">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- GitHub Open Playlist Loader -->
+            <div class="bg-black/30 rounded-xl p-2.5 mb-2.5 border border-white/10">
+                <label for="github-input" class="block text-[10px] uppercase tracking-wider text-white/60 mb-1.5">GitHub Repo / Folder or Raw playlist.json URL</label>
+                <div class="flex gap-1.5">
+                    <input id="github-input" type="text" placeholder="owner/repo/music or raw .json URL" class="flex-1 min-w-0 bg-white/10 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-white/40 focus:outline-none focus:border-fuchsia-400/70">
+                    <button id="btn-load-github" class="ctrl-btn rounded-lg px-3 py-1.5 text-xs font-medium bg-fuchsia-500/30 border border-fuchsia-400/40 text-fuchsia-100 whitespace-nowrap">
+                        Load
+                    </button>
+                </div>
+                <div id="github-status" class="text-[11px] text-white/60 mt-1.5 hidden"></div>
+                <div class="flex flex-wrap items-center gap-1.5 mt-2 pt-2 border-t border-white/10">
+                    <button id="btn-use-builtin" class="ctrl-btn rounded-md px-2 py-1 text-[10px] bg-white/10 text-white/80">Default Synth</button>
+                    <label class="ctrl-btn rounded-md px-2 py-1 text-[10px] bg-white/10 text-white/80 cursor-pointer">
+                        Local Audio Files
+                        <input id="local-audio-input" type="file" accept="audio/*" multiple class="hidden">
+                    </label>
+                    <button id="btn-copy-json" class="ctrl-btn rounded-md px-2 py-1 text-[10px] bg-white/10 text-white/80 ml-auto">Copy playlist.json Format</button>
+                </div>
+            </div>
+
+            <!-- Track List -->
+            <div id="track-list" class="max-h-44 overflow-y-auto custom-scroll space-y-1 pr-1"></div>
+        </div>
+
+        <!-- Compact Glassmorphic Music Player Bar -->
+        <div id="music-bar" class="glass-pill rounded-2xl sm:rounded-full px-3 py-2 flex items-center gap-2 sm:gap-2.5 fade-transition opacity-80 hover:opacity-100 w-full sm:w-auto">
+            <!-- Transport Controls -->
+            <div class="flex items-center gap-0.5 shrink-0">
+                <button id="btn-music-prev" title="Previous Track" class="ctrl-btn rounded-full p-1.5 text-white/75" aria-label="Previous Track">
+                    <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+                </button>
+                <button id="btn-music-play" title="Play / Pause Music" class="ctrl-btn rounded-full p-2 bg-white/10 text-white border border-white/15" aria-label="Play or Pause Music">
+                    <svg id="music-icon-play" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                    <svg id="music-icon-pause" class="w-3.5 h-3.5 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 5h4v14H6V5zm8 0h4v14h-4V5z"/></svg>
+                </button>
+                <button id="btn-music-next" title="Next Track" class="ctrl-btn rounded-full p-1.5 text-white/75" aria-label="Next Track">
+                    <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+                </button>
+            </div>
+
+            <!-- Mini Live Frequency Visualizer -->
+            <canvas id="mini-viz" width="28" height="22" class="shrink-0 rounded opacity-90"></canvas>
+
+            <!-- Track Info & Scrubbable Progress -->
+            <div class="min-w-0 flex-1 sm:w-36 md:w-44">
+                <div class="flex items-baseline justify-between gap-1.5">
+                    <div id="track-title" class="text-xs font-medium text-white truncate">Modern Mantra (Synth)</div>
+                    <div id="track-time" class="text-[9px] font-mono text-white/50 shrink-0">0:00</div>
+                </div>
+                <div id="track-artist" class="text-[10px] text-purple-200/75 truncate leading-tight mb-1">Lucid Synth · Tanpura & Sitar</div>
+                <input id="music-progress" type="range" min="0" max="100" value="0" step="0.1" class="glass-range w-full block" aria-label="Track Progress">
+            </div>
+
+            <!-- Volume Slider (Desktop/Tablet) -->
+            <div class="hidden md:flex items-center gap-1.5 shrink-0 pl-1">
+                <svg class="w-3.5 h-3.5 text-white/60" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z"/>
+                </svg>
+                <input id="music-volume" type="range" min="0" max="1" step="0.02" value="0.7" class="glass-range w-14" aria-label="Volume">
+            </div>
+
+            <!-- Playlist Drawer Toggle -->
+            <button id="btn-playlist-toggle" title="Open Playlist & GitHub Loader" class="ctrl-btn rounded-full p-2 text-white/80 border border-transparent shrink-0" aria-label="Toggle Playlist Drawer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/>
+                </svg>
+            </button>
         </div>
     </div>
 
@@ -251,6 +409,9 @@
             uniform float u_time;
             uniform float u_mix;
             uniform float u_surge;
+            uniform float u_warpBoost;
+            uniform float u_audioBass;
+            uniform float u_audioMid;
 
             // State A uniforms
             uniform float u_typeA;
@@ -561,6 +722,14 @@
             void main() {
                 vec2 uv = (gl_FragCoord.xy - 0.5 * u_resolution.xy) / min(u_resolution.x, u_resolution.y);
 
+                // Subtle audio-reactive zoom breathing + hold-to-accelerate FOV intensification
+                float audioZoom = 1.0 - u_audioBass * 0.085;
+                float warpZoom = 1.0 - u_warpBoost * 0.24;
+                uv *= audioZoom * warpZoom;
+                if (u_warpBoost > 0.001) {
+                    uv *= rot(u_warpBoost * 0.25 * sin(u_time * 0.7));
+                }
+
                 // Psychedelic warp & zoom bloom surge during realm transitions
                 float surge = u_surge;
                 if (surge > 0.001) {
@@ -569,8 +738,8 @@
                     uv *= 1.0 - surge * 0.22;
                 }
 
-                // Subtle chromatic aberration offset
-                float chroma = mix(u_paramsA2.z, u_paramsB2.z, u_mix) + surge * 0.015;
+                // Subtle chromatic aberration offset (amplified gently by warp & audio mids)
+                float chroma = mix(u_paramsA2.z, u_paramsB2.z, u_mix) + surge * 0.015 + u_warpBoost * 0.012 + u_audioMid * 0.008;
                 vec2 dir = normalize(uv + vec2(0.0001));
                 vec2 uvR = uv + dir * chroma;
                 vec2 uvB = uv - dir * chroma;
@@ -599,8 +768,9 @@
 
                 vec3 color = mix(colA, colB, u_mix);
 
-                // Subtle bloom surge during transition
-                color += surge * 0.22 * (color + 0.15);
+                // Subtle bloom surge during transition, hold-warp, and bass hits
+                float glowBoost = surge * 0.22 + u_warpBoost * 0.14 + u_audioBass * 0.16;
+                color += glowBoost * (color + 0.12);
 
                 // Filmic tone-mapping to keep neon highlights vivid without harsh clipping
                 color = color / (1.0 + color * 0.35);
@@ -632,6 +802,36 @@
         const iconFsExit = document.getElementById('icon-fs-exit');
         const btnToggleUi = document.getElementById('btn-toggle-ui');
 
+        // Warp Gauge & Music UI elements
+        const warpGauge = document.getElementById('warp-gauge');
+        const warpRingArc = document.getElementById('warp-ring-arc');
+        const warpMultText = document.getElementById('warp-mult-text');
+        const musicWrapper = document.getElementById('music-wrapper');
+        const musicBar = document.getElementById('music-bar');
+        const playlistDrawer = document.getElementById('playlist-drawer');
+        const playlistSourceBadge = document.getElementById('playlist-source-badge');
+        const btnCloseDrawer = document.getElementById('btn-close-drawer');
+        const btnPlaylistToggle = document.getElementById('btn-playlist-toggle');
+        const githubInput = document.getElementById('github-input');
+        const btnLoadGithub = document.getElementById('btn-load-github');
+        const githubStatus = document.getElementById('github-status');
+        const btnUseBuiltin = document.getElementById('btn-use-builtin');
+        const localAudioInput = document.getElementById('local-audio-input');
+        const btnCopyJson = document.getElementById('btn-copy-json');
+        const trackListEl = document.getElementById('track-list');
+        const btnMusicPrev = document.getElementById('btn-music-prev');
+        const btnMusicPlay = document.getElementById('btn-music-play');
+        const musicIconPlay = document.getElementById('music-icon-play');
+        const musicIconPause = document.getElementById('music-icon-pause');
+        const btnMusicNext = document.getElementById('btn-music-next');
+        const trackTitleEl = document.getElementById('track-title');
+        const trackArtistEl = document.getElementById('track-artist');
+        const trackTimeEl = document.getElementById('track-time');
+        const musicProgress = document.getElementById('music-progress');
+        const musicVolume = document.getElementById('music-volume');
+        const miniVizCanvas = document.getElementById('mini-viz');
+        const miniVizCtx = miniVizCanvas.getContext('2d');
+
         const SPEEDS = [
             { label: 'Slow', mult: 0.45 },
             { label: 'Normal', mult: 1.0 },
@@ -654,7 +854,19 @@
             uiVisible: true,
             idleTimer: null,
             toastTimer: null,
-            useWebGL: false
+            useWebGL: false,
+            // Hold-to-Accelerate state
+            isHolding: false,
+            holdBoostActive: false,
+            warpProgress: 0.0,       // 0.0 -> 1.0 exponential ramp
+            currentSpeedMult: 1.0,
+            maxWarpMult: 5.5,
+            // Audio reactivity smoothed levels
+            audioBass: 0.0,
+            audioMid: 0.0,
+            // UI hover/drawer lock
+            drawerOpen: false,
+            isHoveringUI: false
         };
         appState.stateB = appState.stateA;
 
@@ -717,6 +929,7 @@
                 // Cache uniform locations
                 const uNames = [
                     'u_resolution', 'u_time', 'u_mix', 'u_surge',
+                    'u_warpBoost', 'u_audioBass', 'u_audioMid',
                     'u_typeA', 'u_paramsA1', 'u_paramsA2', 'u_palA_a', 'u_palA_b', 'u_palA_c', 'u_palA_d',
                     'u_typeB', 'u_paramsB1', 'u_paramsB2', 'u_palB_a', 'u_palB_b', 'u_palB_c', 'u_palB_d'
                 ];
@@ -807,8 +1020,29 @@
             const dt = Math.min(0.1, (now - appState.lastFrameTime) / 1000);
             appState.lastFrameTime = now;
 
+            // Update Hold-to-Accelerate exponential ramp (up to 5.5x)
+            const baseSpeed = SPEEDS[appState.speedIndex].mult;
+            if (appState.holdBoostActive) {
+                appState.warpProgress = Math.min(1.0, appState.warpProgress + dt * 0.72);
+            } else {
+                appState.warpProgress = Math.max(0.0, appState.warpProgress - dt * 1.45);
+            }
+            const expCurve = Math.pow(appState.warpProgress, 1.45);
+            const targetMult = baseSpeed + (appState.maxWarpMult - baseSpeed) * expCurve;
+            appState.currentSpeedMult += (targetMult - appState.currentSpeedMult) * Math.min(1.0, dt * 10.0);
+
+            // Update Warp Gauge Ring UI
+            if (appState.warpProgress > 0.02) {
+                const circumference = 263.89;
+                warpRingArc.style.strokeDashoffset = (circumference * (1.0 - appState.warpProgress)).toFixed(2);
+                warpMultText.textContent = `${appState.currentSpeedMult.toFixed(1)}x`;
+            }
+
+            // Sample Web Audio Analyser for subtle shader reactivity & mini visualizer
+            updateAudioAnalysis();
+
             if (!appState.isPaused) {
-                appState.simTime += dt * SPEEDS[appState.speedIndex].mult;
+                appState.simTime += dt * appState.currentSpeedMult;
             }
 
             // Update transition progress
@@ -834,6 +1068,9 @@
                 gl.uniform1f(uniforms.u_time, appState.simTime);
                 gl.uniform1f(uniforms.u_mix, appState.mix);
                 gl.uniform1f(uniforms.u_surge, surge);
+                gl.uniform1f(uniforms.u_warpBoost, expCurve);
+                gl.uniform1f(uniforms.u_audioBass, appState.audioBass);
+                gl.uniform1f(uniforms.u_audioMid, appState.audioMid);
                 gl.drawArrays(gl.TRIANGLES, 0, 6);
             } else {
                 renderFallback2D(appState.simTime);
@@ -843,107 +1080,693 @@
         // =========================================================================
         // 6. REALM SHIFTING & UI INTERACTIONS
         // =========================================================================
-        function showRealmToast(state) {
-            realmLabel.textContent = `REALM #${state.id} · ${state.name}`;
-            realmToast.classList.remove('ui-hidden');
-            clearTimeout(appState.toastTimer);
-            appState.toastTimer = setTimeout(() => {
-                realmToast.classList.add('ui-hidden');
-            }, 2500);
-        }
-
-        function shiftRealm() {
-            // If already mid-transition, snap State A to current State B before starting new morph
-            if (appState.isTransitioning) {
-                appState.stateA = appState.stateB;
-                if (appState.useWebGL) {
-                    uploadStateUniforms('A', appState.stateA);
-                }
-            }
-
-            const nextRealm = generateRealmState(appState.stateA.type);
-            appState.stateB = nextRealm;
-            appState.mix = 0.0;
-            appState.isTransitioning = true;
-            appState.transitionStart = performance.now();
-
-            if (appState.useWebGL) {
-                uploadStateUniforms('B', appState.stateB);
-            }
-
-            // Dismiss initial hint immediately on first interaction
-            introOverlay.classList.add('ui-hidden');
-            showRealmToast(nextRealm);
-
-            // Reset auto-morph countdown if active
-            if (appState.autoMorph) {
-                resetAutoMorphTimer();
-            }
-        }
-
-        function resetAutoMorphTimer() {
-            clearInterval(appState.autoMorphTimer);
-            if (appState.autoMorph) {
-                appState.autoMorphTimer = setInterval(() => {
-                    if (!appState.isPaused) {
-                        shiftRealm();
-                    }
-                }, 12000);
-            }
-        }
-
-        // Auto-hide control bar when idle
+        // Auto-hide control bar & music bar when idle
         function wakeControls() {
             if (!appState.uiVisible) return;
             controlBar.classList.remove('ui-hidden');
+            musicBar.classList.remove('ui-hidden');
             clearTimeout(appState.idleTimer);
             appState.idleTimer = setTimeout(() => {
-                controlBar.classList.add('ui-hidden');
+                if (!appState.drawerOpen && !appState.isHoveringUI) {
+                    controlBar.classList.add('ui-hidden');
+                    musicBar.classList.add('ui-hidden');
+                }
             }, 4500);
         }
 
         // =========================================================================
-        // 7. EVENT LISTENERS (DESKTOP SPACEBAR + MOBILE TAP + CONTROLS)
+        // 7. INTEGRATED MUSIC PLAYER (WEB AUDIO SYNTH + GITHUB OPEN PLAYLIST)
+        // =========================================================================
+        const BUILTIN_TRACKS = [
+            {
+                id: 'synth-mantra',
+                title: 'Modern Mantra (Synth)',
+                artist: 'Lucid Synth · Tanpura & Sitar',
+                type: 'synth',
+                preset: 'mantra',
+                duration: 240
+            },
+            {
+                id: 'synth-dreamcatcher',
+                title: 'Dreamcatcher (Ambient)',
+                artist: 'Lucid Synth · Ethereal Flute Pads',
+                type: 'synth',
+                preset: 'dreamcatcher',
+                duration: 270
+            },
+            {
+                id: 'synth-kailash',
+                title: 'Mount Kailash (Drone)',
+                artist: 'Lucid Synth · Himalayan Overtones',
+                type: 'synth',
+                preset: 'kailash',
+                duration: 300
+            },
+            {
+                id: 'synth-theta',
+                title: 'Sacred Geometry (Theta)',
+                artist: 'Lucid Synth · Binaural Chimes',
+                type: 'synth',
+                preset: 'theta',
+                duration: 260
+            },
+            {
+                id: 'synth-hyperspace',
+                title: 'Hyperspace Drift (Pulse)',
+                artist: 'Lucid Synth · Psychedelic Bass',
+                type: 'synth',
+                preset: 'hyperspace',
+                duration: 240
+            }
+        ];
+
+        const musicState = {
+            tracks: [...BUILTIN_TRACKS],
+            currentIndex: 0,
+            isPlaying: false,
+            volume: 0.7,
+            audioCtx: null,
+            masterGain: null,
+            analyser: null,
+            freqData: null,
+            htmlAudio: null,
+            mediaSource: null,
+            synthNodes: [],
+            synthTimers: [],
+            synthElapsed: 0,
+            synthStartTime: 0,
+            progressTimer: null
+        };
+
+        function ensureAudioContext() {
+            if (!musicState.audioCtx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                musicState.audioCtx = new AudioCtx();
+                musicState.masterGain = musicState.audioCtx.createGain();
+                musicState.masterGain.gain.value = musicState.volume;
+
+                musicState.analyser = musicState.audioCtx.createAnalyser();
+                musicState.analyser.fftSize = 128;
+                musicState.analyser.smoothingTimeConstant = 0.82;
+                musicState.freqData = new Uint8Array(musicState.analyser.frequencyBinCount);
+
+                musicState.masterGain.connect(musicState.analyser);
+                musicState.analyser.connect(musicState.audioCtx.destination);
+            }
+            if (musicState.audioCtx.state === 'suspended') {
+                musicState.audioCtx.resume();
+            }
+        }
+
+        function stopSynthEngine() {
+            musicState.synthTimers.forEach(id => clearInterval(id));
+            musicState.synthTimers = [];
+            musicState.synthNodes.forEach(node => {
+                try { node.stop?.(); } catch (_) {}
+                try { node.disconnect?.(); } catch (_) {}
+            });
+            musicState.synthNodes = [];
+        }
+
+        function stopHtmlAudio() {
+            if (musicState.htmlAudio) {
+                musicState.htmlAudio.pause();
+                musicState.htmlAudio.currentTime = 0;
+            }
+        }
+
+        // Procedural Mystic / Psychedelic Web Audio Synthesizer
+        function startSynthPreset(preset) {
+            ensureAudioContext();
+            stopSynthEngine();
+
+            const ctx = musicState.audioCtx;
+            const out = musicState.masterGain;
+            const now = ctx.currentTime;
+
+            const trackNode = (n) => { musicState.synthNodes.push(n); return n; };
+
+            // Shared stereo-like delay feedback for spaciousness
+            const delay = trackNode(ctx.createDelay(1.0));
+            delay.delayTime.value = preset === 'hyperspace' ? 0.375 : 0.48;
+            const fb = trackNode(ctx.createGain());
+            fb.gain.value = 0.42;
+            const wetFilter = trackNode(ctx.createBiquadFilter());
+            wetFilter.type = 'lowpass';
+            wetFilter.frequency.value = 1800;
+            delay.connect(wetFilter);
+            wetFilter.connect(fb);
+            fb.connect(delay);
+            wetFilter.connect(out);
+
+            const makeDrone = (freq, type, gainVal, detune = 0) => {
+                const osc = trackNode(ctx.createOscillator());
+                const g = trackNode(ctx.createGain());
+                const flt = trackNode(ctx.createBiquadFilter());
+                osc.type = type;
+                osc.frequency.value = freq;
+                osc.detune.value = detune;
+                flt.type = 'lowpass';
+                flt.frequency.value = 520;
+                g.gain.setValueAtTime(0.001, now);
+                g.gain.exponentialRampToValueAtTime(gainVal, now + 1.5);
+                osc.connect(flt);
+                flt.connect(g);
+                g.connect(out);
+                g.connect(delay);
+                osc.start(now);
+                return { osc, g, flt };
+            };
+
+            const pluckNote = (freq, dur = 1.6, vol = 0.14, type = 'triangle', filterFreq = 2200) => {
+                const t = ctx.currentTime;
+                const osc = ctx.createOscillator();
+                const g = ctx.createGain();
+                const flt = ctx.createBiquadFilter();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, t);
+                flt.type = 'lowpass';
+                flt.frequency.setValueAtTime(filterFreq, t);
+                flt.frequency.exponentialRampToValueAtTime(280, t + dur);
+                g.gain.setValueAtTime(0.001, t);
+                g.gain.linearRampToValueAtTime(vol, t + 0.03);
+                g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+                osc.connect(flt);
+                flt.connect(g);
+                g.connect(out);
+                g.connect(delay);
+                osc.start(t);
+                osc.stop(t + dur + 0.05);
+            };
+
+            if (preset === 'mantra') {
+                // Modern Mantra: Warm D-tanpura drone + pentatonic sitar plucks + soft sub-pulse
+                makeDrone(73.42, 'sawtooth', 0.11, -4);
+                makeDrone(110.0, 'triangle', 0.12, 3);
+                makeDrone(146.83, 'sine', 0.10, 0);
+                const scale = [293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25];
+                const t1 = setInterval(() => {
+                    if (!musicState.isPlaying) return;
+                    const note = scale[Math.floor(Math.random() * scale.length)];
+                    pluckNote(note, 2.2, 0.12, 'sawtooth', 2400);
+                }, 850);
+                const t2 = setInterval(() => {
+                    if (!musicState.isPlaying) return;
+                    pluckNote(73.42, 0.7, 0.22, 'sine', 220);
+                }, 1700);
+                musicState.synthTimers.push(t1, t2);
+            } else if (preset === 'dreamcatcher') {
+                // Dreamcatcher: Ethereal evolving pads + airy mystic flute harmonics
+                const d1 = makeDrone(130.81, 'sine', 0.14, -6);
+                const d2 = makeDrone(196.0, 'triangle', 0.09, 6);
+                makeDrone(246.94, 'sine', 0.07, 2);
+                const lfo = trackNode(ctx.createOscillator());
+                const lfoGain = trackNode(ctx.createGain());
+                lfo.frequency.value = 0.12;
+                lfoGain.gain.value = 260;
+                lfo.connect(lfoGain);
+                lfoGain.connect(d2.flt.frequency);
+                lfo.start(now);
+
+                const fluteScale = [523.25, 587.33, 659.25, 783.99, 987.77];
+                const t1 = setInterval(() => {
+                    if (!musicState.isPlaying) return;
+                    const f = fluteScale[Math.floor(Math.random() * fluteScale.length)];
+                    pluckNote(f, 3.2, 0.09, 'sine', 1600);
+                }, 1900);
+                musicState.synthTimers.push(t1);
+            } else if (preset === 'kailash') {
+                // Mount Kailash: Deep Himalayan drone + shimmering crystalline overtones
+                makeDrone(55.0, 'sawtooth', 0.13, -3);
+                makeDrone(110.0, 'sine', 0.14, 0);
+                makeDrone(164.81, 'triangle', 0.08, 4);
+                const overtones = [440, 659.25, 880, 1174.66, 1318.51];
+                const t1 = setInterval(() => {
+                    if (!musicState.isPlaying) return;
+                    const f = overtones[Math.floor(Math.random() * overtones.length)];
+                    pluckNote(f, 4.0, 0.065, 'sine', 3000);
+                }, 2300);
+                musicState.synthTimers.push(t1);
+            } else if (preset === 'theta') {
+                // Sacred Geometry: Binaural theta-wave drift (6Hz beat) + arpeggiated chimes
+                makeDrone(144.0, 'sine', 0.15, 0);
+                makeDrone(150.0, 'sine', 0.15, 0);
+                const arp = [288, 360, 432, 576, 648, 864];
+                let step = 0;
+                const t1 = setInterval(() => {
+                    if (!musicState.isPlaying) return;
+                    pluckNote(arp[step % arp.length], 1.8, 0.09, 'triangle', 2600);
+                    step = (step + 1 + (Math.random() < 0.25 ? 2 : 0)) % arp.length;
+                }, 620);
+                musicState.synthTimers.push(t1);
+            } else {
+                // Hyperspace Drift: Deep psychedelic bass pulse + sweeping filter pads
+                const pad = makeDrone(65.41, 'sawtooth', 0.13, 0);
+                makeDrone(130.81, 'sawtooth', 0.08, 7);
+                const lfo = trackNode(ctx.createOscillator());
+                const lfoGain = trackNode(ctx.createGain());
+                lfo.frequency.value = 0.28;
+                lfoGain.gain.value = 420;
+                lfo.connect(lfoGain);
+                lfoGain.connect(pad.flt.frequency);
+                lfo.start(now);
+
+                const bassSeq = [65.41, 65.41, 77.78, 98.0, 65.41, 87.31];
+                let idx = 0;
+                const t1 = setInterval(() => {
+                    if (!musicState.isPlaying) return;
+                    pluckNote(bassSeq[idx % bassSeq.length], 0.42, 0.24, 'sawtooth', 520);
+                    if (idx % 2 === 0) {
+                        pluckNote(bassSeq[idx % bassSeq.length] * 4, 0.9, 0.06, 'triangle', 2200);
+                    }
+                    idx++;
+                }, 420);
+                musicState.synthTimers.push(t1);
+            }
+        }
+
+        function formatTime(sec) {
+            if (!isFinite(sec) || sec < 0) return '0:00';
+            const m = Math.floor(sec / 60);
+            const s = Math.floor(sec % 60);
+            return `${m}:${s < 10 ? '0' : ''}${s}`;
+        }
+
+        function updatePlayButtonUI() {
+            musicIconPlay.classList.toggle('hidden', musicState.isPlaying);
+            musicIconPause.classList.toggle('hidden', !musicState.isPlaying);
+        }
+
+        function renderTrackList() {
+            trackListEl.innerHTML = '';
+            musicState.tracks.forEach((tr, idx) => {
+                const isCurrent = idx === musicState.currentIndex;
+                const btn = document.createElement('button');
+                btn.className = `w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between gap-2 transition-colors ${
+                    isCurrent ? 'bg-fuchsia-500/25 border border-fuchsia-400/40 text-white' : 'hover:bg-white/10 text-white/75 border border-transparent'
+                }`;
+                btn.innerHTML = `
+                    <div class="min-w-0">
+                        <div class="text-xs font-medium truncate">${tr.title}</div>
+                        <div class="text-[10px] text-white/50 truncate">${tr.artist || 'Open Playlist'}</div>
+                    </div>
+                    <span class="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/10 text-white/60 shrink-0">${tr.type === 'synth' ? 'Synth' : 'Audio'}</span>
+                `;
+                btn.addEventListener('click', () => {
+                    loadAndPlayTrack(idx, true);
+                });
+                trackListEl.appendChild(btn);
+            });
+        }
+
+        function loadAndPlayTrack(index, autoPlay = true) {
+            if (!musicState.tracks.length) return;
+            musicState.currentIndex = (index + musicState.tracks.length) % musicState.tracks.length;
+            const track = musicState.tracks[musicState.currentIndex];
+
+            trackTitleEl.textContent = track.title;
+            trackArtistEl.textContent = track.artist || 'Open Playlist';
+            musicProgress.value = 0;
+            trackTimeEl.textContent = '0:00';
+            renderTrackList();
+
+            stopSynthEngine();
+            stopHtmlAudio();
+
+            if (!autoPlay) {
+                musicState.isPlaying = false;
+                updatePlayButtonUI();
+                return;
+            }
+
+            ensureAudioContext();
+            musicState.isPlaying = true;
+            updatePlayButtonUI();
+
+            if (track.type === 'synth') {
+                musicState.synthElapsed = 0;
+                musicState.synthStartTime = performance.now();
+                startSynthPreset(track.preset);
+            } else {
+                if (!musicState.htmlAudio) {
+                    musicState.htmlAudio = new Audio();
+                    musicState.htmlAudio.crossOrigin = 'anonymous';
+                    musicState.htmlAudio.addEventListener('ended', () => {
+                        loadAndPlayTrack(musicState.currentIndex + 1, true);
+                    });
+                    musicState.htmlAudio.addEventListener('error', () => {
+                        showGithubStatus('Could not stream track (CORS or format). Skipping...', true);
+                    });
+                    try {
+                        musicState.mediaSource = musicState.audioCtx.createMediaElementSource(musicState.htmlAudio);
+                        musicState.mediaSource.connect(musicState.masterGain);
+                    } catch (_) {
+                        // Fallback if MediaElementSource fails
+                    }
+                }
+                musicState.htmlAudio.src = track.url;
+                musicState.htmlAudio.volume = musicState.volume;
+                musicState.htmlAudio.play().catch(() => {
+                    musicState.isPlaying = false;
+                    updatePlayButtonUI();
+                });
+            }
+        }
+
+        function toggleMusicPlay() {
+            const track = musicState.tracks[musicState.currentIndex];
+            if (!track) return;
+
+            if (musicState.isPlaying) {
+                musicState.isPlaying = false;
+                if (track.type === 'synth') {
+                    musicState.synthElapsed += (performance.now() - musicState.synthStartTime) / 1000;
+                    stopSynthEngine();
+                } else if (musicState.htmlAudio) {
+                    musicState.htmlAudio.pause();
+                }
+            } else {
+                ensureAudioContext();
+                musicState.isPlaying = true;
+                if (track.type === 'synth') {
+                    musicState.synthStartTime = performance.now();
+                    startSynthPreset(track.preset);
+                } else if (musicState.htmlAudio && musicState.htmlAudio.src) {
+                    musicState.htmlAudio.play().catch(() => {});
+                } else {
+                    loadAndPlayTrack(musicState.currentIndex, true);
+                    return;
+                }
+            }
+            updatePlayButtonUI();
+        }
+
+        // Progress bar updater
+        setInterval(() => {
+            if (!musicState.isPlaying) return;
+            const track = musicState.tracks[musicState.currentIndex];
+            if (!track) return;
+
+            if (track.type === 'synth') {
+                const elapsed = musicState.synthElapsed + (performance.now() - musicState.synthStartTime) / 1000;
+                const dur = track.duration || 240;
+                if (elapsed >= dur) {
+                    loadAndPlayTrack(musicState.currentIndex + 1, true);
+                    return;
+                }
+                musicProgress.value = (elapsed / dur) * 100;
+                trackTimeEl.textContent = formatTime(elapsed);
+            } else if (musicState.htmlAudio && isFinite(musicState.htmlAudio.duration) && musicState.htmlAudio.duration > 0) {
+                const pct = (musicState.htmlAudio.currentTime / musicState.htmlAudio.duration) * 100;
+                musicProgress.value = pct;
+                trackTimeEl.textContent = formatTime(musicState.htmlAudio.currentTime);
+            }
+        }, 400);
+
+        // Audio Analyser -> Shader Reactivity & Mini Visualizer Bars
+        function updateAudioAnalysis() {
+            let bass = 0;
+            let mid = 0;
+
+            if (musicState.isPlaying && musicState.analyser && musicState.freqData) {
+                musicState.analyser.getByteFrequencyData(musicState.freqData);
+                const len = musicState.freqData.length;
+                for (let i = 0; i < 6; i++) bass += musicState.freqData[i];
+                for (let i = 6; i < 20; i++) mid += musicState.freqData[i];
+                bass = (bass / (6 * 255));
+                mid = (mid / (14 * 255));
+
+                // Draw mini 5-bar visualizer
+                miniVizCtx.clearRect(0, 0, miniVizCanvas.width, miniVizCanvas.height);
+                const barCount = 5;
+                const barW = 3.5;
+                const gap = 2.5;
+                for (let b = 0; b < barCount; b++) {
+                    const val = musicState.freqData[b * 3 + 1] / 255;
+                    const h = Math.max(3, val * miniVizCanvas.height);
+                    miniVizCtx.fillStyle = b % 2 === 0 ? '#e879f9' : '#38bdf8';
+                    miniVizCtx.fillRect(b * (barW + gap), miniVizCanvas.height - h, barW, h);
+                }
+            } else {
+                miniVizCtx.clearRect(0, 0, miniVizCanvas.width, miniVizCanvas.height);
+                for (let b = 0; b < 5; b++) {
+                    miniVizCtx.fillStyle = 'rgba(255,255,255,0.22)';
+                    miniVizCtx.fillRect(b * 6, miniVizCanvas.height - 3, 3.5, 3);
+                }
+            }
+
+            // Smooth decay
+            appState.audioBass += (bass - appState.audioBass) * 0.18;
+            appState.audioMid += (mid - appState.audioMid) * 0.18;
+        }
+
+        // GitHub Open Playlist Loader
+        function showGithubStatus(msg, isError = false) {
+            githubStatus.textContent = msg;
+            githubStatus.className = `text-[11px] mt-1.5 ${isError ? 'text-rose-300' : 'text-emerald-300'}`;
+            githubStatus.classList.remove('hidden');
+        }
+
+        async function loadGithubPlaylist(rawInput, saveToStorage = true) {
+            const input = rawInput.trim();
+            if (!input) {
+                showGithubStatus('Enter owner/repo, owner/repo/folder, or a raw JSON URL.', true);
+                return;
+            }
+            showGithubStatus('Connecting to GitHub...', false);
+
+            try {
+                let loadedTracks = [];
+
+                if (/^https?:\/\//i.test(input)) {
+                    // Direct raw playlist.json URL
+                    const res = await fetch(input);
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    const data = await res.json();
+                    const arr = Array.isArray(data) ? data : (data.tracks || []);
+                    loadedTracks = arr
+                        .filter(item => item && item.url)
+                        .map((item, i) => ({
+                            id: `gh-json-${i}`,
+                            title: item.title || `Track ${i + 1}`,
+                            artist: item.artist || 'GitHub Playlist',
+                            url: item.url,
+                            type: 'audio'
+                        }));
+                } else {
+                    // GitHub Contents API: owner/repo or owner/repo/path/to/folder
+                    const clean = input.replace(/^https?:\/\/github\.com\//i, '').replace(/^\/+|\/+$/g, '');
+                    const parts = clean.split('/');
+                    if (parts.length < 2) throw new Error('Use format: owner/repo or owner/repo/folder');
+                    const owner = parts[0];
+                    const repo = parts[1];
+                    const path = parts.slice(2).join('/');
+                    const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${path}`;
+
+                    const res = await fetch(apiUrl);
+                    if (!res.ok) throw new Error(`GitHub API ${res.status}`);
+                    const items = await res.json();
+                    if (!Array.isArray(items)) throw new Error('Path is not a directory');
+
+                    const audioExts = /\.(mp3|wav|ogg|m4a)$/i;
+                    loadedTracks = items
+                        .filter(f => f.type === 'file' && audioExts.test(f.name) && f.download_url)
+                        .map((f, i) => ({
+                            id: `gh-file-${i}`,
+                            title: f.name.replace(audioExts, '').replace(/[-_]+/g, ' '),
+                            artist: `${owner}/${repo}`,
+                            url: f.download_url,
+                            type: 'audio'
+                        }));
+                }
+
+                if (!loadedTracks.length) {
+                    throw new Error('No .mp3, .wav, .ogg, or .m4a tracks found.');
+                }
+
+                musicState.tracks = loadedTracks;
+                playlistSourceBadge.textContent = 'GitHub Open';
+                if (saveToStorage) {
+                    localStorage.setItem('lucid_vision_github_playlist', input);
+                }
+                showGithubStatus(`Loaded ${loadedTracks.length} track(s) from GitHub.`, false);
+                loadAndPlayTrack(0, true);
+            } catch (err) {
+                showGithubStatus(`Failed: ${err.message}`, true);
+            }
+        }
+
+        // =========================================================================
+        // 8. EVENT LISTENERS (DESKTOP SPACEBAR + HOLD-TO-WARP + MOBILE TAP + CONTROLS)
         // =========================================================================
 
-        // Keyboard: Spacebar shifts realm
+        // Keyboard: Spacebar shifts realm (ignore when typing in GitHub input)
         window.addEventListener('keydown', (e) => {
+            if (document.activeElement === githubInput) return;
             if (e.code === 'Space') {
                 e.preventDefault();
                 shiftRealm();
             }
         });
 
-        // Unified Pointer handling on Canvas (cleanly supports both mouse click and mobile tap without double-firing)
-        let pointerDownPos = null;
+        // Prevent long-press context menu on canvas (essential for mobile hold-to-accelerate)
+        canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        // Smart Tap (< 220ms) vs. Hold (>= 220ms) on Canvas for both Mouse & Mobile Touch
+        let pointerState = null;
+        let holdThresholdTimer = null;
+
+        function positionWarpGauge(x, y) {
+            warpGauge.style.left = `${x}px`;
+            warpGauge.style.top = `${y}px`;
+        }
+
         canvas.addEventListener('pointerdown', (e) => {
             if (e.button !== 0 && e.pointerType === 'mouse') return;
-            pointerDownPos = { x: e.clientX, y: e.clientY, time: performance.now() };
+            canvas.setPointerCapture?.(e.pointerId);
+            pointerState = {
+                id: e.pointerId,
+                x: e.clientX,
+                y: e.clientY,
+                time: performance.now(),
+                held: false
+            };
+            appState.isHolding = true;
+            positionWarpGauge(e.clientX, e.clientY);
+
+            clearTimeout(holdThresholdTimer);
+            holdThresholdTimer = setTimeout(() => {
+                if (pointerState && appState.isHolding) {
+                    pointerState.held = true;
+                    appState.holdBoostActive = true;
+                    warpGauge.classList.add('visible');
+                    introOverlay.classList.add('ui-hidden');
+                }
+            }, 220);
         });
 
-        canvas.addEventListener('pointerup', (e) => {
-            if (!pointerDownPos) return;
-            const dx = e.clientX - pointerDownPos.x;
-            const dy = e.clientY - pointerDownPos.y;
-            const dt = performance.now() - pointerDownPos.time;
-            pointerDownPos = null;
+        canvas.addEventListener('pointermove', (e) => {
+            if (!pointerState || pointerState.id !== e.pointerId) return;
+            positionWarpGauge(e.clientX, e.clientY);
+        });
 
-            // Treat as a tap/click if minimal movement
-            if (Math.hypot(dx, dy) < 20 && dt < 600) {
+        function endCanvasPointer(e) {
+            clearTimeout(holdThresholdTimer);
+            if (!pointerState || (e && pointerState.id !== e.pointerId)) return;
+
+            const dx = e ? e.clientX - pointerState.x : 0;
+            const dy = e ? e.clientY - pointerState.y : 0;
+            const dt = performance.now() - pointerState.time;
+            const wasHeld = pointerState.held;
+
+            pointerState = null;
+            appState.isHolding = false;
+            appState.holdBoostActive = false;
+            warpGauge.classList.remove('visible');
+
+            // Quick tap (< 220ms) with minimal movement shifts realm
+            if (!wasHeld && dt < 220 && Math.hypot(dx, dy) < 24) {
                 shiftRealm();
             }
-        });
+        }
+
+        canvas.addEventListener('pointerup', endCanvasPointer);
+        canvas.addEventListener('pointercancel', endCanvasPointer);
 
         // Wake controls on mouse movement
         window.addEventListener('mousemove', () => {
             wakeControls();
         }, { passive: true });
 
-        // Prevent UI buttons from triggering canvas tap-to-shift
+        // Prevent UI panels from triggering canvas tap/hold
         const stopProp = (e) => e.stopPropagation();
-        document.getElementById('controls-wrapper').addEventListener('pointerdown', stopProp);
-        document.getElementById('controls-wrapper').addEventListener('pointerup', stopProp);
-        document.getElementById('controls-wrapper').addEventListener('click', stopProp);
+        [document.getElementById('controls-wrapper'), musicWrapper].forEach(el => {
+            el.addEventListener('pointerdown', stopProp);
+            el.addEventListener('pointerup', stopProp);
+            el.addEventListener('click', stopProp);
+            el.addEventListener('mouseenter', () => { appState.isHoveringUI = true; wakeControls(); });
+            el.addEventListener('mouseleave', () => { appState.isHoveringUI = false; wakeControls(); });
+        });
+
+        // Music Player Controls
+        btnMusicPlay.addEventListener('click', toggleMusicPlay);
+        btnMusicPrev.addEventListener('click', () => loadAndPlayTrack(musicState.currentIndex - 1, true));
+        btnMusicNext.addEventListener('click', () => loadAndPlayTrack(musicState.currentIndex + 1, true));
+
+        musicVolume.addEventListener('input', (e) => {
+            musicState.volume = parseFloat(e.target.value);
+            if (musicState.masterGain) musicState.masterGain.gain.value = musicState.volume;
+            if (musicState.htmlAudio) musicState.htmlAudio.volume = musicState.volume;
+        });
+
+        musicProgress.addEventListener('input', (e) => {
+            const pct = parseFloat(e.target.value) / 100;
+            const track = musicState.tracks[musicState.currentIndex];
+            if (!track) return;
+            if (track.type === 'synth') {
+                musicState.synthElapsed = pct * (track.duration || 240);
+                musicState.synthStartTime = performance.now();
+            } else if (musicState.htmlAudio && isFinite(musicState.htmlAudio.duration)) {
+                musicState.htmlAudio.currentTime = pct * musicState.htmlAudio.duration;
+            }
+        });
+
+        function setDrawerOpen(open) {
+            appState.drawerOpen = open;
+            playlistDrawer.classList.toggle('hidden', !open);
+            btnPlaylistToggle.classList.toggle('active', open);
+            wakeControls();
+        }
+
+        btnPlaylistToggle.addEventListener('click', () => setDrawerOpen(!appState.drawerOpen));
+        btnCloseDrawer.addEventListener('click', () => setDrawerOpen(false));
+
+        btnLoadGithub.addEventListener('click', () => loadGithubPlaylist(githubInput.value, true));
+        githubInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') loadGithubPlaylist(githubInput.value, true);
+        });
+
+        btnUseBuiltin.addEventListener('click', () => {
+            musicState.tracks = [...BUILTIN_TRACKS];
+            playlistSourceBadge.textContent = 'Built-in Synth';
+            showGithubStatus('Switched to built-in mystic Web Audio synthesizer.', false);
+            loadAndPlayTrack(0, true);
+        });
+
+        localAudioInput.addEventListener('change', (e) => {
+            const files = Array.from(e.target.files || []);
+            if (!files.length) return;
+            musicState.tracks = files.map((file, i) => ({
+                id: `local-${i}`,
+                title: file.name.replace(/\.[^/.]+$/, ''),
+                artist: 'Local Audio',
+                url: URL.createObjectURL(file),
+                type: 'audio'
+            }));
+            playlistSourceBadge.textContent = 'Local Files';
+            showGithubStatus(`Loaded ${files.length} local audio file(s).`, false);
+            loadAndPlayTrack(0, true);
+        });
+
+        btnCopyJson.addEventListener('click', () => {
+            const sample = JSON.stringify([
+                { title: 'Modern Mantra', artist: 'Artist Name', url: 'https://raw.githubusercontent.com/owner/repo/main/modern-mantra.mp3' },
+                { title: 'Dreamcatcher', artist: 'Artist Name', url: 'https://raw.githubusercontent.com/owner/repo/main/dreamcatcher.mp3' }
+            ], null, 2);
+            const ta = document.createElement('textarea');
+            ta.value = sample;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showGithubStatus('Copied playlist.json template to clipboard!', false);
+            } catch (_) {
+                showGithubStatus('Copy failed. Please copy manually.', true);
+            }
+            document.body.removeChild(ta);
+        });
 
         // Control Bar Buttons
         btnShift.addEventListener('click', () => {
@@ -994,15 +1817,17 @@
                 wakeControls();
             } else {
                 appState.uiVisible = false;
+                setDrawerOpen(false);
                 clearTimeout(appState.idleTimer);
                 controlBar.classList.add('ui-hidden');
+                musicBar.classList.add('ui-hidden');
             }
         });
 
         window.addEventListener('resize', handleResize);
 
         // =========================================================================
-        // 8. BOOTSTRAP
+        // 9. BOOTSTRAP
         // =========================================================================
         window.onload = () => {
             appState.useWebGL = initWebGL();
@@ -1017,12 +1842,19 @@
                 uploadStateUniforms('B', appState.stateB);
             }
 
-            // Fade out initial hint after 4 seconds
+            // Initialize Music Player UI & restore saved GitHub playlist URL if present
+            renderTrackList();
+            const savedGh = localStorage.getItem('lucid_vision_github_playlist');
+            if (savedGh) {
+                githubInput.value = savedGh;
+            }
+
+            // Fade out initial hint after 4.5 seconds
             setTimeout(() => {
                 introOverlay.classList.add('ui-hidden');
-            }, 4000);
+            }, 4500);
 
-            // Start idle timer for control bar
+            // Start idle timer for control bars
             wakeControls();
 
             // Start 60fps render loop
