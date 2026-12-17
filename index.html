@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#000000">
     <title>LUCID VISION — Infinite Psychedelic Synthesizer</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,12 +17,16 @@
             -webkit-tap-highlight-color: transparent;
         }
         html, body {
+            position: fixed;
+            inset: 0;
             margin: 0;
             padding: 0;
-            width: 100%;
-            height: 100%;
+            width: 100vw;
+            height: 100lvh;
+            min-width: 100%;
+            min-height: 100%;
             overflow: hidden;
-            background-color: #05020a;
+            background-color: #000000;
             font-family: 'Inter', sans-serif;
             user-select: none;
             -webkit-user-select: none;
@@ -29,8 +36,11 @@
             position: fixed;
             inset: 0;
             width: 100vw;
-            height: 100vh;
+            height: 100lvh;
+            min-width: 100%;
+            min-height: 100%;
             display: block;
+            background-color: #000000;
             cursor: pointer;
             touch-action: none;
         }
@@ -67,25 +77,13 @@
             border-color: rgba(216, 180, 254, 0.55);
             color: #f3e8ff;
         }
-        /* Custom range sliders for volume & progress */
-        input[type="range"].glass-range {
-            -webkit-appearance: none;
-            appearance: none;
-            background: rgba(255, 255, 255, 0.15);
-            border-radius: 999px;
-            height: 4px;
-            outline: none;
-            cursor: pointer;
+        /* Safe-area padding for notched mobile devices */
+        #controls-wrapper {
+            bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+            right: calc(1rem + env(safe-area-inset-right, 0px));
         }
-        input[type="range"].glass-range::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            appearance: none;
-            width: 11px;
-            height: 11px;
-            border-radius: 50%;
-            background: #e879f9;
-            box-shadow: 0 0 8px rgba(232, 121, 249, 0.8);
-            cursor: pointer;
+        #realm-toast {
+            top: calc(1.25rem + env(safe-area-inset-top, 0px));
         }
         /* Glowing Warp Ring Gauge around pointer/touch */
         #warp-gauge {
@@ -102,17 +100,6 @@
         }
         .warp-ring-svg {
             filter: drop-shadow(0 0 10px rgba(217, 70, 239, 0.75));
-        }
-        /* Thin dark scrollbar for playlist drawer */
-        .custom-scroll::-webkit-scrollbar {
-            width: 5px;
-        }
-        .custom-scroll::-webkit-scrollbar-track {
-            background: transparent;
-        }
-        .custom-scroll::-webkit-scrollbar-thumb {
-            background: rgba(255, 255, 255, 0.18);
-            border-radius: 999px;
         }
     </style>
 </head>
@@ -142,127 +129,30 @@
         </div>
     </div>
 
-    <!-- Initial Intro Hint Overlay (auto-fades after 4.5 seconds) -->
+    <!-- Initial Entry Hint Overlay (permanently fades out after first interaction) -->
     <div id="intro-overlay" class="fixed inset-0 z-20 flex items-center justify-center pointer-events-none px-4 fade-transition">
-        <div class="glass-pill rounded-full px-5 py-3 sm:px-8 sm:py-3.5 text-center max-w-full">
-            <span class="font-display tracking-[0.22em] text-xs sm:text-sm font-semibold text-purple-200 uppercase">LUCID VISION</span>
-            <span class="mx-2 text-white/30">—</span>
-            <span class="text-xs sm:text-sm text-white/85 font-light tracking-wide">
-                <kbd class="px-1.5 py-0.5 mx-0.5 text-[11px] font-medium bg-white/15 rounded border border-white/20">SPACE</kbd> / <span class="font-medium text-white">TAP</span> to shift realm
-                <span class="mx-1.5 text-fuchsia-300">•</span>
-                <span class="font-medium text-white">HOLD</span> to warp speed
+        <div class="glass-pill rounded-full px-6 py-3.5 sm:px-8 sm:py-4 text-center max-w-full flex items-center gap-3">
+            <span class="w-2 h-2 rounded-full bg-fuchsia-400 animate-pulse shadow-[0_0_12px_#e879f9]"></span>
+            <span class="font-display tracking-[0.22em] text-xs sm:text-sm font-medium text-white/95 uppercase">
+                TAP OR PRESS SPACE TO ENTER
             </span>
         </div>
     </div>
 
     <!-- Brief Realm Indicator (Top-Center, auto-fades after 2.5 seconds) -->
-    <div id="realm-toast" class="fixed top-5 left-1/2 -translate-x-1/2 z-20 pointer-events-none fade-transition ui-hidden">
+    <div id="realm-toast" class="fixed left-1/2 -translate-x-1/2 z-20 pointer-events-none fade-transition ui-hidden">
         <div class="glass-pill rounded-full px-4 py-2 flex items-center gap-2.5 whitespace-nowrap">
             <span class="w-2 h-2 rounded-full bg-fuchsia-400 animate-pulse shadow-[0_0_10px_#e879f9]"></span>
             <span id="realm-label" class="font-display text-[11px] sm:text-xs tracking-[0.18em] uppercase text-white/90 font-medium">
-                REALM #1024 · DMT HYPERSPACE
+                REALM #1024 · LIQUID OIL × DMT HYPERSPACE
             </span>
         </div>
     </div>
 
-    <!-- Integrated Music Player & GitHub Playlist Drawer (Bottom-Left) -->
-    <div id="music-wrapper" class="fixed bottom-4 left-4 sm:bottom-5 sm:left-5 z-30 flex flex-col items-start gap-2.5 max-w-[calc(100vw-2rem)] sm:max-w-sm">
-        <!-- Expandable Playlist & GitHub Source Drawer -->
-        <div id="playlist-drawer" class="glass-pill rounded-2xl p-3.5 w-[calc(100vw-2rem)] sm:w-[360px] hidden fade-transition">
-            <div class="flex items-center justify-between mb-2.5">
-                <div class="flex items-center gap-2">
-                    <span class="font-display text-xs tracking-[0.18em] uppercase text-purple-200 font-semibold">Sonic Realms</span>
-                    <span id="playlist-source-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-white/75">Built-in Synth</span>
-                </div>
-                <button id="btn-close-drawer" class="ctrl-btn rounded-full p-1 text-white/60 hover:text-white" aria-label="Close Playlist">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
-                    </svg>
-                </button>
-            </div>
-
-            <!-- GitHub Open Playlist Loader -->
-            <div class="bg-black/30 rounded-xl p-2.5 mb-2.5 border border-white/10">
-                <label for="github-input" class="block text-[10px] uppercase tracking-wider text-white/60 mb-1.5">GitHub Repo / Folder or Raw playlist.json URL</label>
-                <div class="flex gap-1.5">
-                    <input id="github-input" type="text" placeholder="owner/repo/music or raw .json URL" class="flex-1 min-w-0 bg-white/10 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-white/40 focus:outline-none focus:border-fuchsia-400/70">
-                    <button id="btn-load-github" class="ctrl-btn rounded-lg px-3 py-1.5 text-xs font-medium bg-fuchsia-500/30 border border-fuchsia-400/40 text-fuchsia-100 whitespace-nowrap">
-                        Load
-                    </button>
-                </div>
-                <div id="github-status" class="text-[11px] text-white/60 mt-1.5 hidden"></div>
-                <div class="flex flex-wrap items-center gap-1.5 mt-2 pt-2 border-t border-white/10">
-                    <button id="btn-use-builtin" class="ctrl-btn rounded-md px-2 py-1 text-[10px] bg-white/10 text-white/80">Default Synth</button>
-                    <label class="ctrl-btn rounded-md px-2 py-1 text-[10px] bg-white/10 text-white/80 cursor-pointer">
-                        Local Audio Files
-                        <input id="local-audio-input" type="file" accept="audio/*" multiple class="hidden">
-                    </label>
-                    <button id="btn-copy-json" class="ctrl-btn rounded-md px-2 py-1 text-[10px] bg-white/10 text-white/80 ml-auto">Copy playlist.json Format</button>
-                </div>
-            </div>
-
-            <!-- Track List -->
-            <div id="track-list" class="max-h-44 overflow-y-auto custom-scroll space-y-1 pr-1"></div>
-        </div>
-
-        <!-- Compact Glassmorphic Music Player Bar -->
-        <div id="music-bar" class="glass-pill rounded-2xl sm:rounded-full px-3 py-2 flex items-center gap-2 sm:gap-2.5 fade-transition opacity-80 hover:opacity-100 w-full sm:w-auto">
-            <!-- Transport Controls -->
-            <div class="flex items-center gap-0.5 shrink-0">
-                <button id="btn-music-prev" title="Previous Track" class="ctrl-btn rounded-full p-1.5 text-white/75" aria-label="Previous Track">
-                    <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
-                </button>
-                <button id="btn-music-play" title="Play / Pause Music" class="ctrl-btn rounded-full p-2 bg-white/10 text-white border border-white/15" aria-label="Play or Pause Music">
-                    <svg id="music-icon-play" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-                    <svg id="music-icon-pause" class="w-3.5 h-3.5 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 5h4v14H6V5zm8 0h4v14h-4V5z"/></svg>
-                </button>
-                <button id="btn-music-next" title="Next Track" class="ctrl-btn rounded-full p-1.5 text-white/75" aria-label="Next Track">
-                    <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
-                </button>
-            </div>
-
-            <!-- Mini Live Frequency Visualizer -->
-            <canvas id="mini-viz" width="28" height="22" class="shrink-0 rounded opacity-90"></canvas>
-
-            <!-- Track Info & Scrubbable Progress -->
-            <div class="min-w-0 flex-1 sm:w-36 md:w-44">
-                <div class="flex items-baseline justify-between gap-1.5">
-                    <div id="track-title" class="text-xs font-medium text-white truncate">Modern Mantra (Synth)</div>
-                    <div id="track-time" class="text-[9px] font-mono text-white/50 shrink-0">0:00</div>
-                </div>
-                <div id="track-artist" class="text-[10px] text-purple-200/75 truncate leading-tight mb-1">Lucid Synth · Tanpura & Sitar</div>
-                <input id="music-progress" type="range" min="0" max="100" value="0" step="0.1" class="glass-range w-full block" aria-label="Track Progress">
-            </div>
-
-            <!-- Volume Slider (Desktop/Tablet) -->
-            <div class="hidden md:flex items-center gap-1.5 shrink-0 pl-1">
-                <svg class="w-3.5 h-3.5 text-white/60" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z"/>
-                </svg>
-                <input id="music-volume" type="range" min="0" max="1" step="0.02" value="0.7" class="glass-range w-14" aria-label="Volume">
-            </div>
-
-            <!-- Playlist Drawer Toggle -->
-            <button id="btn-playlist-toggle" title="Open Playlist & GitHub Loader" class="ctrl-btn rounded-full p-2 text-white/80 border border-transparent shrink-0" aria-label="Toggle Playlist Drawer">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/>
-                </svg>
-            </button>
-        </div>
-    </div>
-
-    <!-- Discreet Floating Control Bar (Bottom-Right) -->
-    <div id="controls-wrapper" class="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-30 flex items-center gap-2">
+    <!-- Discreet Floating Control Bar (Bottom-Right, safe-area padded) -->
+    <div id="controls-wrapper" class="fixed z-30 flex items-center gap-2">
         <!-- Main Controls Panel -->
         <div id="control-bar" class="glass-pill rounded-full p-1.5 flex items-center gap-1 sm:gap-1.5 fade-transition opacity-75 hover:opacity-100">
-            <!-- Shift Visual Button -->
-            <button id="btn-shift" title="Shift Realm (Space / Tap)" class="ctrl-btn rounded-full px-3 py-2 text-xs font-medium text-white/85 flex items-center gap-1.5 border border-transparent">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z"/>
-                </svg>
-                <span class="hidden sm:inline">Shift</span>
-            </button>
-
             <!-- Auto-Morph Toggle -->
             <button id="btn-auto" title="Auto-Morph every 12s" class="ctrl-btn rounded-full px-3 py-2 text-xs font-medium text-white/80 flex items-center gap-1.5 border border-transparent">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -310,31 +200,29 @@
         'use strict';
 
         // =========================================================================
-        // 1. REALM ARCHETYPES & PROCEDURAL GENERATOR
+        // 1. HYBRID OLD-SCHOOL + NEW-SCHOOL REALM GENERATOR
         // =========================================================================
-        const ARCHETYPES = [
+        const OLD_SCHOOL_LAYERS = [
+            { id: 0, name: 'LIQUID OIL' },
+            { id: 1, name: 'OP-ART SPIRAL' },
+            { id: 2, name: 'ANALOG MOIRÉ' },
+            { id: 3, name: 'TIE-DYE PLASMA' }
+        ];
+
+        const NEW_SCHOOL_LAYERS = [
             { id: 0, name: 'DMT HYPERSPACE' },
-            { id: 1, name: 'SACRED KALEIDOSCOPE' },
-            { id: 2, name: 'LSD LIQUID WARP' },
-            { id: 3, name: 'MYCELIAL BIOLUMINESCENCE' },
-            { id: 4, name: 'KIFS CATHEDRAL' },
-            { id: 5, name: 'CHROMATIC MOIRÉ VORTEX' }
+            { id: 1, name: 'KIFS CATHEDRAL' },
+            { id: 2, name: 'SACRED KALEIDOSCOPE' },
+            { id: 3, name: 'MYCELIAL WEB' }
         ];
 
         // Curated psychedelic palette bases (Inigo Quilez cosine palette coefficients)
-        // Each generation also mutates these with random phase & frequency shifts for infinite variety.
         const PALETTE_PRESETS = [
-            // Acid Rainbow
             { a: [0.5, 0.5, 0.5], b: [0.5, 0.5, 0.5], c: [1.0, 1.0, 1.0], d: [0.00, 0.33, 0.67] },
-            // Ultraviolet DMT
             { a: [0.5, 0.4, 0.55], b: [0.5, 0.5, 0.45], c: [1.0, 1.0, 1.0], d: [0.80, 0.15, 0.45] },
-            // Cosmic Gold & Indigo
             { a: [0.5, 0.45, 0.4], b: [0.5, 0.45, 0.5], c: [1.0, 0.9, 0.8], d: [0.10, 0.25, 0.60] },
-            // Bioluminescent Emerald & Cyan
             { a: [0.4, 0.55, 0.55], b: [0.5, 0.45, 0.45], c: [0.9, 1.0, 1.0], d: [0.35, 0.05, 0.20] },
-            // Neon Magenta & Electric Lime
             { a: [0.55, 0.45, 0.5], b: [0.45, 0.55, 0.5], c: [1.2, 1.0, 1.1], d: [0.65, 0.20, 0.85] },
-            // Sunset Plasma
             { a: [0.55, 0.4, 0.45], b: [0.45, 0.5, 0.5], c: [1.0, 0.8, 1.0], d: [0.00, 0.15, 0.40] }
         ];
 
@@ -346,14 +234,16 @@
             return Math.floor(randRange(min, max + 1));
         }
 
-        function generateRealmState(excludeType = -1) {
-            // Pick a primary archetype (avoiding immediate repeat when possible)
-            let type = randInt(0, ARCHETYPES.length - 1);
-            if (type === excludeType) {
-                type = (type + randInt(1, ARCHETYPES.length - 1)) % ARCHETYPES.length;
+        function generateRealmState(prevOld = -1, prevNew = -1) {
+            let oldType = randInt(0, OLD_SCHOOL_LAYERS.length - 1);
+            if (oldType === prevOld) {
+                oldType = (oldType + randInt(1, OLD_SCHOOL_LAYERS.length - 1)) % OLD_SCHOOL_LAYERS.length;
+            }
+            let newType = randInt(0, NEW_SCHOOL_LAYERS.length - 1);
+            if (newType === prevNew) {
+                newType = (newType + randInt(1, NEW_SCHOOL_LAYERS.length - 1)) % NEW_SCHOOL_LAYERS.length;
             }
 
-            // Pick and procedurally mutate a cosine color palette
             const base = PALETTE_PRESETS[randInt(0, PALETTE_PRESETS.length - 1)];
             const phaseShift = Math.random();
             const palA = base.a.map(v => Math.min(0.65, Math.max(0.35, v + randRange(-0.08, 0.08))));
@@ -365,21 +255,25 @@
 
             return {
                 id: randInt(1000, 9999),
-                type: type,
-                name: ARCHETYPES[type].name,
+                oldType,
+                newType,
+                fusionMode: randInt(0, 2), // 0: Harmonic Screen, 1: Radial/Kaleido Blend, 2: Luminous Interference
+                name: `${OLD_SCHOOL_LAYERS[oldType].name} × ${NEW_SCHOOL_LAYERS[newType].name}`,
+                // types: [oldType, newType, fusionMode, crossWarpStrength]
+                types: [oldType, newType, randInt(0, 2), randRange(0.22, 0.65)],
                 // params1: [symmetryFolds, scale, warpIntensity, rotSpeed]
                 params1: [
-                    randInt(3, 16),
-                    randRange(0.75, 2.15),
-                    randRange(0.55, 1.85),
-                    dir * randRange(0.15, 0.65)
+                    randInt(4, 16),
+                    randRange(0.75, 2.05),
+                    randRange(0.6, 1.85),
+                    dir * randRange(0.15, 0.62)
                 ],
-                // params2: [pulseRate, colorCycleSpeed, chromaAberration, secondaryMod]
+                // params2: [pulseRate, colorCycleSpeed, chromaAberration, blendBalance]
                 params2: [
-                    randRange(0.4, 1.6),
-                    randRange(0.12, 0.48),
-                    randRange(0.003, 0.014),
-                    randRange(0.0, 1.0)
+                    randRange(0.45, 1.55),
+                    randRange(0.14, 0.46),
+                    randRange(0.004, 0.014),
+                    randRange(0.38, 0.65)
                 ],
                 palA,
                 palB,
@@ -389,7 +283,7 @@
         }
 
         // =========================================================================
-        // 2. WEBGL SHADER SOURCE (6 PSYCHEDELIC ARCHETYPES + SMOOTH MORPHING)
+        // 2. WEBGL SHADER SOURCE (HYBRID OLD-SCHOOL + NEW-SCHOOL FUSION)
         // =========================================================================
         const VERTEX_SHADER_SRC = `
             attribute vec2 a_position;
@@ -414,16 +308,16 @@
             uniform float u_audioMid;
 
             // State A uniforms
-            uniform float u_typeA;
+            uniform vec4 u_typesA;   // oldType, newType, fusionMode, crossWarp
             uniform vec4 u_paramsA1; // symmetry, scale, warp, rotSpeed
-            uniform vec4 u_paramsA2; // pulseRate, colorSpeed, chroma, secondaryMod
+            uniform vec4 u_paramsA2; // pulseRate, colorSpeed, chroma, blendBalance
             uniform vec3 u_palA_a;
             uniform vec3 u_palA_b;
             uniform vec3 u_palA_c;
             uniform vec3 u_palA_d;
 
             // State B uniforms
-            uniform float u_typeB;
+            uniform vec4 u_typesB;
             uniform vec4 u_paramsB1;
             uniform vec4 u_paramsB2;
             uniform vec3 u_palB_a;
@@ -439,12 +333,10 @@
                 return mat2(c, -s, s, c);
             }
 
-            // Inigo Quilez procedural cosine palette
             vec3 palette(float t, vec3 a, vec3 b, vec3 c, vec3 d) {
                 return a + b * cos(TAU * (c * t + d));
             }
 
-            // Hash & Value Noise for fBm and Voronoi
             vec2 hash22(vec2 p) {
                 p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
                 return fract(sin(p) * 43758.5453123);
@@ -479,7 +371,6 @@
                 return v;
             }
 
-            // N-fold Kaleidoscope polar fold
             vec2 kaleido(vec2 uv, float folds) {
                 float a = atan(uv.y, uv.x);
                 float r = length(uv);
@@ -489,240 +380,215 @@
                 return vec2(cos(a), sin(a)) * r;
             }
 
-            // -----------------------------------------------------------------
-            // ARCHETYPE 0: DMT Hyperspace Tunnel
-            // -----------------------------------------------------------------
-            vec2 sceneDMT(vec2 uv, float t, vec4 p1, vec4 p2) {
-                float folds = p1.x;
-                float scale = p1.y;
-                float warp = p1.z;
-                float rSpeed = p1.w;
+            // =================================================================
+            // OLD-SCHOOL CLASSIC PSYCHEDELIC LAYERS (1960s/70s)
+            // Returns vec3(intensity, colorPhase, warpField)
+            // =================================================================
 
-                uv *= rot(t * rSpeed * 0.4);
+            // Old 0: 1960s/70s Liquid Oil-Projection Domain Warping
+            vec3 oldLiquidOil(vec2 uv, float t, vec4 p1, vec4 p2) {
+                float scale = p1.y * 1.35;
+                float warp = p1.z * 1.25;
+                vec2 p = uv * rot(t * p1.w * 0.16) * scale;
+
+                vec2 q = vec2(
+                    fbm(p + t * 0.16),
+                    fbm(p + vec2(5.2, 1.3) - t * 0.14)
+                );
+                vec2 r = vec2(
+                    fbm(p + 3.0 * warp * q + vec2(1.7, 9.2) + 0.2 * t),
+                    fbm(p + 3.0 * warp * q + vec2(8.3, 2.8) - 0.18 * t)
+                );
+                float f = fbm(p + 2.6 * warp * r);
+                float oilBlobs = smoothstep(0.18, 0.88, sin(f * 10.0 + length(r) * 4.5 - t * p2.x * 1.6) * 0.5 + 0.5);
+                float val = 0.45 + 0.85 * oilBlobs + 0.25 * length(q);
+                float phase = f * 1.6 + length(q) * 0.8 + length(r) * 0.5;
+                return vec3(val, phase, (f - 0.5) * 1.4);
+            }
+
+            // Old 1: Retro Op-Art Concentric Spirals
+            vec3 oldOpArtSpiral(vec2 uv, float t, vec4 p1, vec4 p2) {
                 float r = length(uv);
                 float a = atan(uv.y, uv.x);
+                float arms = floor(p1.x * 0.5 + 3.0);
+                float spiral = sin(r * 18.0 * p1.y - a * arms - t * 2.4 * p2.x + sin(r * 6.0 - t) * p1.z);
+                float rings = cos(r * 12.0 * p1.y + t * 1.8 * p1.w);
+                float op = smoothstep(-0.35, 0.35, spiral * 0.7 + rings * 0.3);
+                float val = 0.35 + 1.05 * op;
+                float phase = r * 1.2 + a / TAU + spiral * 0.25;
+                return vec3(val, phase, spiral * 0.65);
+            }
 
-                // Polar tunnel projection
-                float depth = 1.0 / (r + 0.08) + t * (1.2 + p2.x * 0.6);
-                float angleFold = abs(fract(a * folds / TAU + 0.5) - 0.5) * 2.0;
+            // Old 2: Analog Chromatic Moire Interference
+            vec3 oldAnalogMoire(vec2 uv, float t, vec4 p1, vec4 p2) {
+                float scale = p1.y;
+                vec2 c1 = vec2(cos(t * 0.55), sin(t * 0.7)) * 0.35 * p1.z;
+                vec2 c2 = vec2(sin(t * 0.48), cos(t * 0.63)) * 0.35 * p1.z;
+                float w1 = sin(length(uv - c1) * 24.0 * scale - t * 2.6 * p2.x);
+                float w2 = sin(length(uv - c2) * 22.0 * scale + t * 2.1 * p1.w);
+                float moire = w1 * w2;
+                float val = 0.55 + 0.65 * moire + 0.05 / (abs(moire) + 0.06);
+                float phase = moire * 0.6 + length(uv) * 0.9;
+                return vec3(val, phase, moire * 0.75);
+            }
 
-                vec2 tun = vec2(angleFold * 2.5 * scale, depth * 0.85 * scale);
-                tun += 0.25 * warp * vec2(sin(depth * 2.0 - t), cos(angleFold * PI * 2.0 + t));
+            // Old 3: Swirling Tie-Dye Plasma & Warm Phosphor Glow
+            vec3 oldTieDyePlasma(vec2 uv, float t, vec4 p1, vec4 p2) {
+                vec2 p = uv * rot(t * p1.w * 0.22) * (2.2 * p1.y);
+                float v = sin(p.x + t * p2.x);
+                v += sin(p.y - t * 0.8);
+                v += sin(p.x + p.y + t * 0.6);
+                v += sin(length(p + vec2(sin(t * 0.5), cos(t * 0.4)) * p1.z) * 2.2 - t * 1.4);
+                float plasma = v * 0.25;
+                float phosphor = 0.6 + 0.55 * sin(plasma * PI * 2.0);
+                float phase = plasma * 0.85 + length(uv) * 0.7;
+                return vec3(phosphor, phase, plasma);
+            }
 
-                // Sacred tessellation lattice
+            // =================================================================
+            // NEW-SCHOOL MODERN DMT & HYPERSPACE LAYERS
+            // Returns vec2(intensity, colorPhase)
+            // =================================================================
+
+            // New 0: 3D DMT Hyperspace Tunnel
+            vec2 newDMT(vec2 uv, float t, vec4 p1, vec4 p2) {
+                uv *= rot(t * p1.w * 0.38);
+                float r = length(uv);
+                float a = atan(uv.y, uv.x);
+                float depth = 1.0 / (r + 0.08) + t * (1.2 + p2.x * 0.55);
+                float angleFold = abs(fract(a * p1.x / TAU + 0.5) - 0.5) * 2.0;
+
+                vec2 tun = vec2(angleFold * 2.4 * p1.y, depth * 0.85 * p1.y);
+                tun += 0.22 * p1.z * vec2(sin(depth * 2.0 - t), cos(angleFold * PI * 2.0 + t));
+
                 vec2 g = abs(fract(tun) - 0.5);
-                float lattice = min(g.x, g.y);
-                float neon = 0.045 / (lattice + 0.025);
-
-                // Secondary diamond interference
+                float neon = 0.042 / (min(g.x, g.y) + 0.026);
                 vec2 g2 = abs(fract(tun * rot(0.785398) * 1.5) - 0.5);
                 float gem = 0.035 / (abs(g2.x + g2.y - 0.45) + 0.03);
 
-                float val = (neon * 0.55 + gem * 0.45) * smoothstep(0.0, 0.25, r);
-                float phase = depth * 0.22 + angleFold * 0.8 + sin(r * 6.0 - t * p2.x) * 0.2;
+                float val = (neon * 0.55 + gem * 0.45) * smoothstep(0.0, 0.22, r);
+                float phase = depth * 0.22 + angleFold * 0.8;
                 return vec2(val, phase);
             }
 
-            // -----------------------------------------------------------------
-            // ARCHETYPE 1: Sacred Geometry Kaleidoscope
-            // -----------------------------------------------------------------
-            vec2 sceneKaleido(vec2 uv, float t, vec4 p1, vec4 p2) {
-                float folds = p1.x;
-                float scale = p1.y;
-                float warp = p1.z;
-                float rSpeed = p1.w;
+            // New 1: KIFS Fractal Cathedral
+            vec2 newKIFS(vec2 uv, float t, vec4 p1, vec4 p2) {
+                vec2 p = uv * rot(t * p1.w * 0.24) * (1.2 * p1.y);
+                p *= 1.0 + 0.16 * sin(t * p2.x);
 
-                uv *= rot(t * rSpeed * 0.35);
-                vec2 k = kaleido(uv, folds);
-                float r0 = length(uv);
-
-                float accum = 0.0;
-                float phase = r0 * 1.5;
-
-                vec2 p = k * scale;
-                for (int i = 0; i < 4; i++) {
-                    p = abs(p) / max(0.18, dot(p, p)) - (0.65 + 0.15 * sin(t * p2.x + float(i)));
-                    p *= rot(t * 0.2 * rSpeed + float(i) * 0.6);
-                    float d = length(p);
-                    float ring = abs(sin(d * 5.0 * warp - t * 1.6));
-                    accum += 0.06 / (ring + 0.045);
-                    phase += d * 0.25;
+                float trap = 1e5;
+                float glow = 0.0;
+                for (int i = 0; i < 6; i++) {
+                    p = abs(p);
+                    if (p.x < p.y) p = p.yx;
+                    p -= vec2(0.55 + 0.11 * sin(t * 0.5 + float(i)), 0.35 + 0.09 * cos(t * 0.4));
+                    p *= rot(0.42 * p1.z + t * 0.12 * p1.w);
+                    p *= 1.36;
+                    trap = min(trap, length(p));
+                    glow += 0.026 / (min(abs(p.x), abs(p.y)) + 0.026);
                 }
+                float val = glow * 0.22 + 0.18 / (trap + 0.15);
+                float phase = trap * 0.9 + length(uv) * 0.8 + glow * 0.05;
+                return vec2(val, phase);
+            }
 
-                // Mandala filigree circles
-                float mandala = abs(sin(r0 * 12.0 * scale - t * 2.0) * cos(atan(k.y, k.x) * folds));
-                accum = accum * 0.28 + 0.05 / (mandala + 0.05);
+            // New 2: Sacred Geometry Kaleidoscope
+            vec2 newKaleido(vec2 uv, float t, vec4 p1, vec4 p2) {
+                uv *= rot(t * p1.w * 0.34);
+                vec2 k = kaleido(uv, p1.x);
+                float r0 = length(uv);
+                float accum = 0.0;
+                float phase = r0 * 1.4;
+                vec2 p = k * p1.y;
+                for (int i = 0; i < 4; i++) {
+                    p = abs(p) / max(0.18, dot(p, p)) - (0.65 + 0.14 * sin(t * p2.x + float(i)));
+                    p *= rot(t * 0.2 * p1.w + float(i) * 0.6);
+                    float d = length(p);
+                    accum += 0.055 / (abs(sin(d * 4.8 * p1.z - t * 1.6)) + 0.045);
+                    phase += d * 0.24;
+                }
+                float mandala = abs(sin(r0 * 11.0 * p1.y - t * 2.0) * cos(atan(k.y, k.x) * p1.x));
+                accum = accum * 0.28 + 0.048 / (mandala + 0.05);
                 return vec2(accum, phase);
             }
 
-            // -----------------------------------------------------------------
-            // ARCHETYPE 2: LSD Liquid Domain Warp
-            // -----------------------------------------------------------------
-            vec2 sceneLiquid(vec2 uv, float t, vec4 p1, vec4 p2) {
-                float scale = p1.y * 1.4;
-                float warp = p1.z * 1.3;
-                float rSpeed = p1.w;
-
-                vec2 p = uv * rot(t * rSpeed * 0.18) * scale;
-                vec2 q = vec2(
-                    fbm(p + vec2(0.0, 0.0) + t * 0.18),
-                    fbm(p + vec2(5.2, 1.3) - t * 0.15)
-                );
-
-                vec2 r = vec2(
-                    fbm(p + 3.2 * warp * q + vec2(1.7, 9.2) + 0.22 * t),
-                    fbm(p + 3.2 * warp * q + vec2(8.3, 2.8) - 0.19 * t)
-                );
-
-                float f = fbm(p + 2.8 * warp * r);
-
-                // Iridescent oil-slick contour lines
-                float ridges = sin(f * 14.0 + length(r) * 6.0 - t * p2.x * 2.0);
-                float glow = 0.65 + 0.55 * ridges + 0.35 * length(q);
-                float phase = f * 1.8 + length(q) * 0.9 + length(r) * 0.7;
-                return vec2(glow, phase);
-            }
-
-            // -----------------------------------------------------------------
-            // ARCHETYPE 3: Mushroom Organic Bioluminescence (Voronoi)
-            // -----------------------------------------------------------------
-            vec2 sceneOrganic(vec2 uv, float t, vec4 p1, vec4 p2) {
-                float scale = p1.y * 3.0;
-                float warp = p1.z;
-                float rSpeed = p1.w;
-
-                // Subtle organic swirl
+            // New 3: Bioluminescent Voronoi Mycelial Web
+            vec2 newMycelial(vec2 uv, float t, vec4 p1, vec4 p2) {
                 float rad = length(uv);
-                uv *= rot(sin(rad * 2.5 - t * p2.x) * 0.45 * warp + t * rSpeed * 0.2);
-
-                vec2 p = uv * scale;
+                uv *= rot(sin(rad * 2.4 - t * p2.x) * 0.4 * p1.z + t * p1.w * 0.18);
+                vec2 p = uv * (p1.y * 2.8);
                 vec2 n = floor(p);
                 vec2 f = fract(p);
 
-                float md1 = 8.0;
-                float md2 = 8.0;
-                float cellId = 0.0;
-
+                float md1 = 8.0, md2 = 8.0, cellId = 0.0;
                 for (int j = -1; j <= 1; j++) {
                     for (int i = -1; i <= 1; i++) {
                         vec2 g = vec2(float(i), float(j));
                         vec2 o = hash22(n + g);
-                        o = 0.5 + 0.45 * sin(t * (0.7 + p2.x * 0.4) + TAU * o);
-                        vec2 diff = g + o - f;
-                        float d = length(diff);
+                        o = 0.5 + 0.44 * sin(t * (0.7 + p2.x * 0.35) + TAU * o);
+                        float d = length(g + o - f);
                         if (d < md1) {
-                            md2 = md1;
-                            md1 = d;
-                            cellId = o.x + o.y;
+                            md2 = md1; md1 = d; cellId = o.x + o.y;
                         } else if (d < md2) {
                             md2 = d;
                         }
                     }
                 }
-
-                // Glowing mycelial membrane edges + pulsing spore cores
-                float edge = md2 - md1;
-                float membrane = 0.045 / (edge + 0.035);
-                float spore = smoothstep(0.35, 0.0, md1) * (0.7 + 0.3 * sin(t * 3.0 + cellId * 6.0));
-
-                float val = membrane * 0.65 + spore * 1.1;
-                float phase = md1 * 1.4 + cellId * 0.65 + rad * 0.5;
-                return vec2(val, phase);
+                float membrane = 0.045 / ((md2 - md1) + 0.035);
+                float spore = smoothstep(0.34, 0.0, md1) * (0.7 + 0.3 * sin(t * 3.0 + cellId * 6.0));
+                return vec2(membrane * 0.65 + spore * 1.05, md1 * 1.4 + cellId * 0.65 + rad * 0.45);
             }
 
-            // -----------------------------------------------------------------
-            // ARCHETYPE 4: KIFS Fractal Cathedral
-            // -----------------------------------------------------------------
-            vec2 sceneKIFS(vec2 uv, float t, vec4 p1, vec4 p2) {
-                float scale = p1.y;
-                float warp = p1.z;
-                float rSpeed = p1.w;
+            // Hybrid Old-School + New-School Realm Evaluator
+            vec3 evalHybridRealm(vec2 uv, float t, vec4 types, vec4 p1, vec4 p2, vec3 pa, vec3 pb, vec3 pc, vec3 pd) {
+                // 1. Evaluate Old-School Layer
+                vec3 oldRes;
+                if (types.x < 0.5) oldRes = oldLiquidOil(uv, t, p1, p2);
+                else if (types.x < 1.5) oldRes = oldOpArtSpiral(uv, t, p1, p2);
+                else if (types.x < 2.5) oldRes = oldAnalogMoire(uv, t, p1, p2);
+                else oldRes = oldTieDyePlasma(uv, t, p1, p2);
 
-                vec2 p = uv * rot(t * rSpeed * 0.25) * (1.25 * scale);
-                float zoom = 1.0 + 0.18 * sin(t * p2.x);
-                p *= zoom;
+                // 2. Cross-UV Domain Warp: Old-School organic field warps the New-School geometry
+                float cw = types.w * 0.22;
+                vec2 warpedUV = uv + vec2(cos(oldRes.z * PI), sin(oldRes.z * PI)) * cw;
 
-                float trap = 1e5;
-                float glow = 0.0;
+                // 3. Evaluate New-School Layer on the cross-warped UVs
+                vec2 newRes;
+                if (types.y < 0.5) newRes = newDMT(warpedUV, t, p1, p2);
+                else if (types.y < 1.5) newRes = newKIFS(warpedUV, t, p1, p2);
+                else if (types.y < 2.5) newRes = newKaleido(warpedUV, t, p1, p2);
+                else newRes = newMycelial(warpedUV, t, p1, p2);
 
-                for (int i = 0; i < 6; i++) {
-                    p = abs(p);
-                    if (p.x < p.y) p = p.yx;
-                    p -= vec2(0.55 + 0.12 * sin(t * 0.5 + float(i)), 0.35 + 0.1 * cos(t * 0.4));
-                    p *= rot(0.45 * warp + t * 0.12 * rSpeed);
-                    p *= 1.38;
+                // 4. Palette coloring with warm phosphor tint on Old-School & electric tint on New-School
+                float oldInt = clamp(oldRes.x, 0.0, 2.0);
+                float newInt = clamp(newRes.x, 0.0, 2.2);
+                vec3 colOld = palette(oldRes.y + t * p2.y, pa, pb, pc, pd) * oldInt;
+                vec3 colNew = palette(newRes.y + t * p2.y * 1.15 + 0.35, pa, pb, pc, pd + vec3(0.15, 0.05, 0.25)) * newInt;
 
-                    float d = min(abs(p.x), abs(p.y));
-                    trap = min(trap, length(p));
-                    glow += 0.028 / (d + 0.025);
-                }
-
-                float val = glow * 0.22 + 0.18 / (trap + 0.15);
-                float phase = trap * 0.9 + length(uv) * 0.8 + glow * 0.06;
-                return vec2(val, phase);
-            }
-
-            // -----------------------------------------------------------------
-            // ARCHETYPE 5: Chromatic Moiré Vortex
-            // -----------------------------------------------------------------
-            vec2 sceneMoire(vec2 uv, float t, vec4 p1, vec4 p2) {
-                float folds = p1.x;
-                float scale = p1.y;
-                float warp = p1.z;
-                float rSpeed = p1.w;
-
-                float r = length(uv);
-                float a = atan(uv.y, uv.x);
-
-                // Logarithmic spiral coordinates
-                float logR = log(r + 0.001);
-                float spiral1 = sin(logR * 12.0 * scale + a * floor(folds * 0.5 + 2.0) - t * 2.2 * p2.x);
-                float spiral2 = cos(logR * 9.0 * scale - a * floor(folds * 0.5 + 1.0) + t * 1.7 * rSpeed);
-
-                // Offset interference center
-                vec2 off = vec2(cos(t * 0.7), sin(t * 0.9)) * 0.32 * warp;
-                float r2 = length(uv - off);
-                float rings = sin(r2 * 22.0 * scale - t * 3.0);
-
-                float moire = spiral1 * spiral2 + rings * 0.55;
-                float val = 0.55 + 0.55 * moire + 0.06 / (abs(moire) + 0.06);
-                float phase = logR * 0.45 + a / TAU + moire * 0.35;
-                return vec2(val, phase);
-            }
-
-            // Dispatcher for a single realm state
-            vec3 evalRealm(vec2 uv, float t, float typeId, vec4 p1, vec4 p2, vec3 pa, vec3 pb, vec3 pc, vec3 pd) {
-                vec2 res;
-                if (typeId < 0.5) {
-                    res = sceneDMT(uv, t, p1, p2);
-                } else if (typeId < 1.5) {
-                    res = sceneKaleido(uv, t, p1, p2);
-                } else if (typeId < 2.5) {
-                    res = sceneLiquid(uv, t, p1, p2);
-                } else if (typeId < 3.5) {
-                    res = sceneOrganic(uv, t, p1, p2);
-                } else if (typeId < 4.5) {
-                    res = sceneKIFS(uv, t, p1, p2);
+                // 5. Dynamic Fusion Modes (0: Harmonic Screen, 1: Radial/Kaleido Blend, 2: Luminous Interference)
+                vec3 fused;
+                float bal = p2.w;
+                if (types.z < 0.5) {
+                    // Harmonic Screen + Warm Phosphor Glow
+                    vec3 screened = 1.0 - (1.0 - clamp(colOld * 0.72, 0.0, 0.98)) * (1.0 - clamp(colNew * 0.78, 0.0, 0.98));
+                    fused = mix(colOld * 0.55 + colNew * 0.65, screened * 1.35, 0.6);
+                } else if (types.z < 1.5) {
+                    // Radial / Kaleidoscopic Blending
+                    float radMask = 0.5 + 0.5 * sin(length(uv) * 5.0 - t * p2.x + atan(uv.y, uv.x) * floor(p1.x * 0.25 + 2.0));
+                    fused = mix(colOld, colNew, clamp(mix(bal, radMask, 0.55), 0.15, 0.85)) * 1.15 + (colOld * colNew) * 0.28;
                 } else {
-                    res = sceneMoire(uv, t, p1, p2);
+                    // Luminous Interference
+                    fused = mix(colOld, colNew, bal) + abs(colOld - colNew) * 0.42 + (colOld * colNew) * 0.32;
                 }
 
-                float intensity = clamp(res.x, 0.0, 2.2);
-                float colorPhase = res.y + t * p2.y;
-
-                // Breathing luminance modulation
                 float breath = 0.92 + 0.14 * sin(t * p2.x * 1.5 + length(uv) * 2.0);
-                vec3 col = palette(colorPhase, pa, pb, pc, pd);
-
-                // Rich contrast & glowing highlights
-                col = pow(max(col, 0.0), vec3(1.05)) * intensity * breath;
-                return col;
+                return pow(max(fused, 0.0), vec3(1.04)) * breath;
             }
 
             void main() {
                 vec2 uv = (gl_FragCoord.xy - 0.5 * u_resolution.xy) / min(u_resolution.x, u_resolution.y);
 
-                // Subtle audio-reactive zoom breathing + hold-to-accelerate FOV intensification
+                // Audio-reactive zoom breathing + hold-to-accelerate FOV intensification
                 float audioZoom = 1.0 - u_audioBass * 0.085;
                 float warpZoom = 1.0 - u_warpBoost * 0.24;
                 uv *= audioZoom * warpZoom;
@@ -738,44 +604,35 @@
                     uv *= 1.0 - surge * 0.22;
                 }
 
-                // Subtle chromatic aberration offset (amplified gently by warp & audio mids)
+                // Subtle chromatic aberration offset
                 float chroma = mix(u_paramsA2.z, u_paramsB2.z, u_mix) + surge * 0.015 + u_warpBoost * 0.012 + u_audioMid * 0.008;
                 vec2 dir = normalize(uv + vec2(0.0001));
                 vec2 uvR = uv + dir * chroma;
                 vec2 uvB = uv - dir * chroma;
 
-                vec3 colA, colB;
+                vec3 colA = vec3(0.0);
+                vec3 colB = vec3(0.0);
 
-                // Evaluate State A (skip if fully transitioned to B)
                 if (u_mix < 0.999) {
-                    float rA = evalRealm(uvR, u_time, u_typeA, u_paramsA1, u_paramsA2, u_palA_a, u_palA_b, u_palA_c, u_palA_d).r;
-                    float gA = evalRealm(uv,  u_time, u_typeA, u_paramsA1, u_paramsA2, u_palA_a, u_palA_b, u_palA_c, u_palA_d).g;
-                    float bA = evalRealm(uvB, u_time, u_typeA, u_paramsA1, u_paramsA2, u_palA_a, u_palA_b, u_palA_c, u_palA_d).b;
+                    float rA = evalHybridRealm(uvR, u_time, u_typesA, u_paramsA1, u_paramsA2, u_palA_a, u_palA_b, u_palA_c, u_palA_d).r;
+                    float gA = evalHybridRealm(uv,  u_time, u_typesA, u_paramsA1, u_paramsA2, u_palA_a, u_palA_b, u_palA_c, u_palA_d).g;
+                    float bA = evalHybridRealm(uvB, u_time, u_typesA, u_paramsA1, u_paramsA2, u_palA_a, u_palA_b, u_palA_c, u_palA_d).b;
                     colA = vec3(rA, gA, bA);
-                } else {
-                    colA = vec3(0.0);
                 }
 
-                // Evaluate State B (skip if fully on A)
                 if (u_mix > 0.001) {
-                    float rB = evalRealm(uvR, u_time, u_typeB, u_paramsB1, u_paramsB2, u_palB_a, u_palB_b, u_palB_c, u_palB_d).r;
-                    float gB = evalRealm(uv,  u_time, u_typeB, u_paramsB1, u_paramsB2, u_palB_a, u_palB_b, u_palB_c, u_palB_d).g;
-                    float bB = evalRealm(uvB, u_time, u_typeB, u_paramsB1, u_paramsB2, u_palB_a, u_palB_b, u_palB_c, u_palB_d).b;
+                    float rB = evalHybridRealm(uvR, u_time, u_typesB, u_paramsB1, u_paramsB2, u_palB_a, u_palB_b, u_palB_c, u_palB_d).r;
+                    float gB = evalHybridRealm(uv,  u_time, u_typesB, u_paramsB1, u_paramsB2, u_palB_a, u_palB_b, u_palB_c, u_palB_d).g;
+                    float bB = evalHybridRealm(uvB, u_time, u_typesB, u_paramsB1, u_paramsB2, u_palB_a, u_palB_b, u_palB_c, u_palB_d).b;
                     colB = vec3(rB, gB, bB);
-                } else {
-                    colB = vec3(0.0);
                 }
 
                 vec3 color = mix(colA, colB, u_mix);
 
-                // Subtle bloom surge during transition, hold-warp, and bass hits
                 float glowBoost = surge * 0.22 + u_warpBoost * 0.14 + u_audioBass * 0.16;
                 color += glowBoost * (color + 0.12);
-
-                // Filmic tone-mapping to keep neon highlights vivid without harsh clipping
                 color = color / (1.0 + color * 0.35);
 
-                // Gentle vignette for depth
                 float vig = 1.0 - 0.28 * dot(uv * 0.7, uv * 0.7);
                 color *= clamp(vig, 0.45, 1.0);
 
@@ -791,7 +648,6 @@
         const realmToast = document.getElementById('realm-toast');
         const realmLabel = document.getElementById('realm-label');
         const controlBar = document.getElementById('control-bar');
-        const btnShift = document.getElementById('btn-shift');
         const btnAuto = document.getElementById('btn-auto');
         const btnPlay = document.getElementById('btn-play');
         const iconPause = document.getElementById('icon-pause');
@@ -802,35 +658,9 @@
         const iconFsExit = document.getElementById('icon-fs-exit');
         const btnToggleUi = document.getElementById('btn-toggle-ui');
 
-        // Warp Gauge & Music UI elements
         const warpGauge = document.getElementById('warp-gauge');
         const warpRingArc = document.getElementById('warp-ring-arc');
         const warpMultText = document.getElementById('warp-mult-text');
-        const musicWrapper = document.getElementById('music-wrapper');
-        const musicBar = document.getElementById('music-bar');
-        const playlistDrawer = document.getElementById('playlist-drawer');
-        const playlistSourceBadge = document.getElementById('playlist-source-badge');
-        const btnCloseDrawer = document.getElementById('btn-close-drawer');
-        const btnPlaylistToggle = document.getElementById('btn-playlist-toggle');
-        const githubInput = document.getElementById('github-input');
-        const btnLoadGithub = document.getElementById('btn-load-github');
-        const githubStatus = document.getElementById('github-status');
-        const btnUseBuiltin = document.getElementById('btn-use-builtin');
-        const localAudioInput = document.getElementById('local-audio-input');
-        const btnCopyJson = document.getElementById('btn-copy-json');
-        const trackListEl = document.getElementById('track-list');
-        const btnMusicPrev = document.getElementById('btn-music-prev');
-        const btnMusicPlay = document.getElementById('btn-music-play');
-        const musicIconPlay = document.getElementById('music-icon-play');
-        const musicIconPause = document.getElementById('music-icon-pause');
-        const btnMusicNext = document.getElementById('btn-music-next');
-        const trackTitleEl = document.getElementById('track-title');
-        const trackArtistEl = document.getElementById('track-artist');
-        const trackTimeEl = document.getElementById('track-time');
-        const musicProgress = document.getElementById('music-progress');
-        const musicVolume = document.getElementById('music-volume');
-        const miniVizCanvas = document.getElementById('mini-viz');
-        const miniVizCtx = miniVizCanvas.getContext('2d');
 
         const SPEEDS = [
             { label: 'Slow', mult: 0.45 },
@@ -843,7 +673,7 @@
             stateB: null,
             isTransitioning: false,
             transitionStart: 0,
-            transitionDuration: 1800, // 1.8 seconds smooth morph
+            transitionDuration: 1800,
             mix: 0.0,
             simTime: Math.random() * 50.0,
             lastFrameTime: performance.now(),
@@ -855,17 +685,14 @@
             idleTimer: null,
             toastTimer: null,
             useWebGL: false,
-            // Hold-to-Accelerate state
+            hasInteracted: false,
             isHolding: false,
             holdBoostActive: false,
-            warpProgress: 0.0,       // 0.0 -> 1.0 exponential ramp
+            warpProgress: 0.0,
             currentSpeedMult: 1.0,
             maxWarpMult: 5.5,
-            // Audio reactivity smoothed levels
             audioBass: 0.0,
             audioMid: 0.0,
-            // UI hover/drawer lock
-            drawerOpen: false,
             isHoveringUI: false
         };
         appState.stateB = appState.stateA;
@@ -930,8 +757,8 @@
                 const uNames = [
                     'u_resolution', 'u_time', 'u_mix', 'u_surge',
                     'u_warpBoost', 'u_audioBass', 'u_audioMid',
-                    'u_typeA', 'u_paramsA1', 'u_paramsA2', 'u_palA_a', 'u_palA_b', 'u_palA_c', 'u_palA_d',
-                    'u_typeB', 'u_paramsB1', 'u_paramsB2', 'u_palB_a', 'u_palB_b', 'u_palB_c', 'u_palB_d'
+                    'u_typesA', 'u_paramsA1', 'u_paramsA2', 'u_palA_a', 'u_palA_b', 'u_palA_c', 'u_palA_d',
+                    'u_typesB', 'u_paramsB1', 'u_paramsB2', 'u_palB_a', 'u_palB_b', 'u_palB_c', 'u_palB_d'
                 ];
                 uNames.forEach(name => {
                     uniforms[name] = gl.getUniformLocation(program, name);
@@ -945,7 +772,7 @@
         }
 
         function uploadStateUniforms(prefix, st) {
-            gl.uniform1f(uniforms[`u_type${prefix}`], st.type);
+            gl.uniform4fv(uniforms[`u_types${prefix}`], st.types);
             gl.uniform4fv(uniforms[`u_params${prefix}1`], st.params1);
             gl.uniform4fv(uniforms[`u_params${prefix}2`], st.params2);
             gl.uniform3fv(uniforms[`u_pal${prefix}_a`], st.palA);
@@ -955,51 +782,24 @@
         }
 
         // =========================================================================
-        // 4. CANVAS 2D PROCEDURAL FALLBACK (IF WEBGL IS UNSUPPORTED)
-        // =========================================================================
-        function renderFallback2D(t) {
-            if (!ctx2d) return;
-            const w = canvas.width;
-            const h = canvas.height;
-            const cx = w * 0.5;
-            const cy = h * 0.5;
-            const maxR = Math.hypot(cx, cy);
-
-            ctx2d.fillStyle = 'rgba(6, 2, 14, 0.14)';
-            ctx2d.fillRect(0, 0, w, h);
-
-            const st = appState.mix > 0.5 ? appState.stateB : appState.stateA;
-            const folds = Math.max(4, Math.round(st.params1[0]));
-            const rotSpeed = st.params1[3];
-
-            ctx2d.save();
-            ctx2d.translate(cx, cy);
-            ctx2d.rotate(t * rotSpeed * 0.4);
-
-            for (let i = 0; i < folds; i++) {
-                ctx2d.rotate((Math.PI * 2) / folds);
-                const hue = (t * 45 + i * (360 / folds) + st.id) % 360;
-                ctx2d.strokeStyle = `hsla(${hue}, 95%, 60%, 0.45)`;
-                ctx2d.lineWidth = 2;
-
-                ctx2d.beginPath();
-                const r1 = maxR * (0.15 + 0.12 * Math.sin(t * 1.4 + i));
-                const r2 = maxR * (0.55 + 0.2 * Math.cos(t * 0.9 - i * 0.5));
-                ctx2d.moveTo(0, 0);
-                ctx2d.quadraticCurveTo(r1, r1 * 0.6, r2, 0);
-                ctx2d.stroke();
-            }
-            ctx2d.restore();
-        }
-
-        // =========================================================================
-        // 5. RESIZE & MAIN ANIMATION LOOP
+        // 5. ROBUST RESIZE (NOTCHED MOBILE FULLSCREEN FIX) & ANIMATION LOOP
         // =========================================================================
         function handleResize() {
-            // Cap devicePixelRatio at 2.0 for silky 60fps on high-DPI mobile & desktop
             const dpr = Math.min(window.devicePixelRatio || 1, 2.0);
-            const width = Math.floor(window.innerWidth * dpr);
-            const height = Math.floor(window.innerHeight * dpr);
+            const rect = canvas.getBoundingClientRect();
+            const cssW = Math.max(
+                window.innerWidth || 0,
+                document.documentElement.clientWidth || 0,
+                rect.width || 0
+            );
+            const cssH = Math.max(
+                window.innerHeight || 0,
+                document.documentElement.clientHeight || 0,
+                rect.height || 0
+            );
+
+            const width = Math.max(1, Math.ceil(cssW * dpr));
+            const height = Math.max(1, Math.ceil(cssH * dpr));
 
             if (canvas.width !== width || canvas.height !== height) {
                 canvas.width = width;
@@ -1008,6 +808,12 @@
                     gl.viewport(0, 0, width, height);
                 }
             }
+        }
+
+        function scheduleResizeRechecks() {
+            handleResize();
+            setTimeout(handleResize, 150);
+            setTimeout(handleResize, 400);
         }
 
         function easeInOutCubic(x) {
@@ -1080,165 +886,182 @@
         // =========================================================================
         // 6. REALM SHIFTING & UI INTERACTIONS
         // =========================================================================
-        // Auto-hide control bar & music bar when idle
+        function showRealmToast(st) {
+            realmLabel.textContent = `REALM #${st.id} · ${st.name}`;
+            realmToast.classList.remove('ui-hidden');
+            clearTimeout(appState.toastTimer);
+            appState.toastTimer = setTimeout(() => {
+                realmToast.classList.add('ui-hidden');
+            }, 2500);
+        }
+
+        function resetAutoMorphTimer() {
+            clearInterval(appState.autoMorphTimer);
+            appState.autoMorphTimer = null;
+            if (appState.autoMorph) {
+                appState.autoMorphTimer = setInterval(() => {
+                    if (!appState.isPaused) shiftRealm();
+                }, 12000);
+            }
+        }
+
+        function handleFirstInteraction() {
+            if (appState.hasInteracted) return;
+            appState.hasInteracted = true;
+            introOverlay.classList.add('ui-hidden');
+            startRandomAudioTrack();
+        }
+
+        function shiftRealm() {
+            handleFirstInteraction();
+
+            // If currently mid-transition, snap current target to stateA before starting next morph
+            if (appState.isTransitioning) {
+                appState.stateA = appState.stateB;
+                if (appState.useWebGL) uploadStateUniforms('A', appState.stateA);
+            }
+
+            const next = generateRealmState(appState.stateA.oldType, appState.stateA.newType);
+            appState.stateB = next;
+            appState.mix = 0.0;
+            appState.isTransitioning = true;
+            appState.transitionStart = performance.now();
+
+            if (appState.useWebGL) {
+                uploadStateUniforms('B', appState.stateB);
+            }
+
+            showRealmToast(next);
+            crossfadeToRandomTrack();
+            if (appState.autoMorph) resetAutoMorphTimer();
+        }
+
         function wakeControls() {
             if (!appState.uiVisible) return;
             controlBar.classList.remove('ui-hidden');
-            musicBar.classList.remove('ui-hidden');
             clearTimeout(appState.idleTimer);
             appState.idleTimer = setTimeout(() => {
-                if (!appState.drawerOpen && !appState.isHoveringUI) {
+                if (!appState.isHoveringUI) {
                     controlBar.classList.add('ui-hidden');
-                    musicBar.classList.add('ui-hidden');
                 }
             }, 4500);
         }
 
         // =========================================================================
-        // 7. INTEGRATED MUSIC PLAYER (WEB AUDIO SYNTH + GITHUB OPEN PLAYLIST)
+        // 7. 8-TRACK PROCEDURAL WEB AUDIO SYNTHESIZER (AUTO-CROSSFADE)
         // =========================================================================
-        const BUILTIN_TRACKS = [
-            {
-                id: 'synth-mantra',
-                title: 'Modern Mantra (Synth)',
-                artist: 'Lucid Synth · Tanpura & Sitar',
-                type: 'synth',
-                preset: 'mantra',
-                duration: 240
-            },
-            {
-                id: 'synth-dreamcatcher',
-                title: 'Dreamcatcher (Ambient)',
-                artist: 'Lucid Synth · Ethereal Flute Pads',
-                type: 'synth',
-                preset: 'dreamcatcher',
-                duration: 270
-            },
-            {
-                id: 'synth-kailash',
-                title: 'Mount Kailash (Drone)',
-                artist: 'Lucid Synth · Himalayan Overtones',
-                type: 'synth',
-                preset: 'kailash',
-                duration: 300
-            },
-            {
-                id: 'synth-theta',
-                title: 'Sacred Geometry (Theta)',
-                artist: 'Lucid Synth · Binaural Chimes',
-                type: 'synth',
-                preset: 'theta',
-                duration: 260
-            },
-            {
-                id: 'synth-hyperspace',
-                title: 'Hyperspace Drift (Pulse)',
-                artist: 'Lucid Synth · Psychedelic Bass',
-                type: 'synth',
-                preset: 'hyperspace',
-                duration: 240
-            }
+        const AUDIO_PRESETS = [
+            'mantra',       // 1. Modern Mantra (tanpura drone & harmonics)
+            'dreamcatcher', // 2. Dreamcatcher (shimmering pads & arpeggios)
+            'kailash',      // 3. Mount Kailash (singing bowls)
+            'liquidsun',    // 4. Liquid Sun (70s analog synth chords)
+            'hyperspace',   // 5. Hyperspace Drift (deep cosmic swells)
+            'mycelial',     // 6. Mycelial Pulse (hypnotic plucks)
+            'cathedral',    // 7. Astral Cathedral (choir pads)
+            'mandala'       // 8. Neon Mandala (pentatonic chimes)
         ];
 
-        const musicState = {
-            tracks: [...BUILTIN_TRACKS],
-            currentIndex: 0,
-            isPlaying: false,
-            volume: 0.7,
-            audioCtx: null,
+        const audioEngine = {
+            ctx: null,
             masterGain: null,
             analyser: null,
             freqData: null,
-            htmlAudio: null,
-            mediaSource: null,
-            synthNodes: [],
-            synthTimers: [],
-            synthElapsed: 0,
-            synthStartTime: 0,
-            progressTimer: null
+            currentPresetIndex: -1,
+            activeTrack: null
         };
 
         function ensureAudioContext() {
-            if (!musicState.audioCtx) {
+            if (!audioEngine.ctx) {
                 const AudioCtx = window.AudioContext || window.webkitAudioContext;
-                musicState.audioCtx = new AudioCtx();
-                musicState.masterGain = musicState.audioCtx.createGain();
-                musicState.masterGain.gain.value = musicState.volume;
+                audioEngine.ctx = new AudioCtx();
+                audioEngine.masterGain = audioEngine.ctx.createGain();
+                audioEngine.masterGain.gain.value = 0.72;
 
-                musicState.analyser = musicState.audioCtx.createAnalyser();
-                musicState.analyser.fftSize = 128;
-                musicState.analyser.smoothingTimeConstant = 0.82;
-                musicState.freqData = new Uint8Array(musicState.analyser.frequencyBinCount);
+                audioEngine.analyser = audioEngine.ctx.createAnalyser();
+                audioEngine.analyser.fftSize = 128;
+                audioEngine.analyser.smoothingTimeConstant = 0.82;
+                audioEngine.freqData = new Uint8Array(audioEngine.analyser.frequencyBinCount);
 
-                musicState.masterGain.connect(musicState.analyser);
-                musicState.analyser.connect(musicState.audioCtx.destination);
+                audioEngine.masterGain.connect(audioEngine.analyser);
+                audioEngine.analyser.connect(audioEngine.ctx.destination);
             }
-            if (musicState.audioCtx.state === 'suspended') {
-                musicState.audioCtx.resume();
-            }
-        }
-
-        function stopSynthEngine() {
-            musicState.synthTimers.forEach(id => clearInterval(id));
-            musicState.synthTimers = [];
-            musicState.synthNodes.forEach(node => {
-                try { node.stop?.(); } catch (_) {}
-                try { node.disconnect?.(); } catch (_) {}
-            });
-            musicState.synthNodes = [];
-        }
-
-        function stopHtmlAudio() {
-            if (musicState.htmlAudio) {
-                musicState.htmlAudio.pause();
-                musicState.htmlAudio.currentTime = 0;
+            if (audioEngine.ctx.state === 'suspended') {
+                audioEngine.ctx.resume().catch(() => {});
             }
         }
 
-        // Procedural Mystic / Psychedelic Web Audio Synthesizer
-        function startSynthPreset(preset) {
+        function disposeTrackInstance(inst, fadeSec = 1.2) {
+            if (!inst) return;
+            inst.alive = false;
+            inst.timers.forEach(id => clearInterval(id));
+            inst.timers = [];
+
+            const ctx = audioEngine.ctx;
+            if (ctx && inst.gain) {
+                const now = ctx.currentTime;
+                try {
+                    inst.gain.gain.cancelScheduledValues(now);
+                    inst.gain.gain.setValueAtTime(Math.max(0.0001, inst.gain.gain.value), now);
+                    inst.gain.gain.exponentialRampToValueAtTime(0.0001, now + fadeSec);
+                } catch (_) {}
+            }
+
+            setTimeout(() => {
+                inst.nodes.forEach(n => {
+                    try { n.stop?.(); } catch (_) {}
+                    try { n.disconnect?.(); } catch (_) {}
+                });
+                inst.nodes = [];
+                try { inst.gain?.disconnect(); } catch (_) {}
+            }, (fadeSec + 0.15) * 1000);
+        }
+
+        function createTrackInstance(preset, fadeInSec = 1.2) {
             ensureAudioContext();
-            stopSynthEngine();
-
-            const ctx = musicState.audioCtx;
-            const out = musicState.masterGain;
+            const ctx = audioEngine.ctx;
             const now = ctx.currentTime;
 
-            const trackNode = (n) => { musicState.synthNodes.push(n); return n; };
+            const trackGain = ctx.createGain();
+            trackGain.gain.setValueAtTime(0.0001, now);
+            trackGain.gain.exponentialRampToValueAtTime(1.0, now + fadeInSec);
+            trackGain.connect(audioEngine.masterGain);
 
-            // Shared stereo-like delay feedback for spaciousness
-            const delay = trackNode(ctx.createDelay(1.0));
-            delay.delayTime.value = preset === 'hyperspace' ? 0.375 : 0.48;
-            const fb = trackNode(ctx.createGain());
+            const inst = { alive: true, gain: trackGain, nodes: [], timers: [] };
+            const addNode = (n) => { inst.nodes.push(n); return n; };
+
+            // Spacious feedback delay
+            const delay = addNode(ctx.createDelay(1.0));
+            delay.delayTime.value = preset === 'mycelial' ? 0.34 : 0.48;
+            const fb = addNode(ctx.createGain());
             fb.gain.value = 0.42;
-            const wetFilter = trackNode(ctx.createBiquadFilter());
+            const wetFilter = addNode(ctx.createBiquadFilter());
             wetFilter.type = 'lowpass';
-            wetFilter.frequency.value = 1800;
+            wetFilter.frequency.value = 1850;
             delay.connect(wetFilter);
             wetFilter.connect(fb);
             fb.connect(delay);
-            wetFilter.connect(out);
+            wetFilter.connect(trackGain);
 
-            const makeDrone = (freq, type, gainVal, detune = 0) => {
-                const osc = trackNode(ctx.createOscillator());
-                const g = trackNode(ctx.createGain());
-                const flt = trackNode(ctx.createBiquadFilter());
+            const makeDrone = (freq, type, gainVal, detune = 0, cutoff = 560) => {
+                const osc = addNode(ctx.createOscillator());
+                const g = addNode(ctx.createGain());
+                const flt = addNode(ctx.createBiquadFilter());
                 osc.type = type;
                 osc.frequency.value = freq;
                 osc.detune.value = detune;
                 flt.type = 'lowpass';
-                flt.frequency.value = 520;
-                g.gain.setValueAtTime(0.001, now);
-                g.gain.exponentialRampToValueAtTime(gainVal, now + 1.5);
+                flt.frequency.value = cutoff;
+                g.gain.value = gainVal;
                 osc.connect(flt);
                 flt.connect(g);
-                g.connect(out);
+                g.connect(trackGain);
                 g.connect(delay);
                 osc.start(now);
                 return { osc, g, flt };
             };
 
-            const pluckNote = (freq, dur = 1.6, vol = 0.14, type = 'triangle', filterFreq = 2200) => {
+            const pluckNote = (freq, dur = 1.8, vol = 0.12, type = 'triangle', filterFreq = 2200) => {
+                if (!inst.alive) return;
                 const t = ctx.currentTime;
                 const osc = ctx.createOscillator();
                 const g = ctx.createGain();
@@ -1247,372 +1070,158 @@
                 osc.frequency.setValueAtTime(freq, t);
                 flt.type = 'lowpass';
                 flt.frequency.setValueAtTime(filterFreq, t);
-                flt.frequency.exponentialRampToValueAtTime(280, t + dur);
-                g.gain.setValueAtTime(0.001, t);
-                g.gain.linearRampToValueAtTime(vol, t + 0.03);
+                flt.frequency.exponentialRampToValueAtTime(260, t + dur);
+                g.gain.setValueAtTime(0.0008, t);
+                g.gain.linearRampToValueAtTime(vol, t + 0.035);
                 g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
                 osc.connect(flt);
                 flt.connect(g);
-                g.connect(out);
+                g.connect(trackGain);
                 g.connect(delay);
                 osc.start(t);
-                osc.stop(t + dur + 0.05);
+                osc.stop(t + dur + 0.06);
             };
 
             if (preset === 'mantra') {
-                // Modern Mantra: Warm D-tanpura drone + pentatonic sitar plucks + soft sub-pulse
-                makeDrone(73.42, 'sawtooth', 0.11, -4);
-                makeDrone(110.0, 'triangle', 0.12, 3);
-                makeDrone(146.83, 'sine', 0.10, 0);
-                const scale = [293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25];
-                const t1 = setInterval(() => {
-                    if (!musicState.isPlaying) return;
-                    const note = scale[Math.floor(Math.random() * scale.length)];
-                    pluckNote(note, 2.2, 0.12, 'sawtooth', 2400);
-                }, 850);
-                const t2 = setInterval(() => {
-                    if (!musicState.isPlaying) return;
-                    pluckNote(73.42, 0.7, 0.22, 'sine', 220);
-                }, 1700);
-                musicState.synthTimers.push(t1, t2);
+                makeDrone(73.42, 'sawtooth', 0.10, -4, 420);
+                makeDrone(110.0, 'triangle', 0.11, 3, 520);
+                makeDrone(146.83, 'sine', 0.09, 0, 600);
+                const scale = [293.66, 329.63, 392.0, 440.0, 523.25, 587.33];
+                inst.timers.push(setInterval(() => {
+                    pluckNote(scale[randInt(0, scale.length - 1)], 2.3, 0.11, 'sawtooth', 2200);
+                }, 880));
             } else if (preset === 'dreamcatcher') {
-                // Dreamcatcher: Ethereal evolving pads + airy mystic flute harmonics
-                const d1 = makeDrone(130.81, 'sine', 0.14, -6);
-                const d2 = makeDrone(196.0, 'triangle', 0.09, 6);
-                makeDrone(246.94, 'sine', 0.07, 2);
-                const lfo = trackNode(ctx.createOscillator());
-                const lfoGain = trackNode(ctx.createGain());
-                lfo.frequency.value = 0.12;
-                lfoGain.gain.value = 260;
-                lfo.connect(lfoGain);
-                lfoGain.connect(d2.flt.frequency);
+                const d1 = makeDrone(130.81, 'sine', 0.13, -6, 700);
+                const d2 = makeDrone(196.0, 'triangle', 0.09, 6, 650);
+                const lfo = addNode(ctx.createOscillator());
+                const lg = addNode(ctx.createGain());
+                lfo.frequency.value = 0.14;
+                lg.gain.value = 280;
+                lfo.connect(lg);
+                lg.connect(d2.flt.frequency);
                 lfo.start(now);
-
-                const fluteScale = [523.25, 587.33, 659.25, 783.99, 987.77];
-                const t1 = setInterval(() => {
-                    if (!musicState.isPlaying) return;
-                    const f = fluteScale[Math.floor(Math.random() * fluteScale.length)];
-                    pluckNote(f, 3.2, 0.09, 'sine', 1600);
-                }, 1900);
-                musicState.synthTimers.push(t1);
+                const arp = [523.25, 659.25, 783.99, 987.77, 1046.5];
+                let i = 0;
+                inst.timers.push(setInterval(() => {
+                    pluckNote(arp[i % arp.length], 2.4, 0.08, 'sine', 1900);
+                    i++;
+                }, 760));
             } else if (preset === 'kailash') {
-                // Mount Kailash: Deep Himalayan drone + shimmering crystalline overtones
-                makeDrone(55.0, 'sawtooth', 0.13, -3);
-                makeDrone(110.0, 'sine', 0.14, 0);
-                makeDrone(164.81, 'triangle', 0.08, 4);
-                const overtones = [440, 659.25, 880, 1174.66, 1318.51];
-                const t1 = setInterval(() => {
-                    if (!musicState.isPlaying) return;
-                    const f = overtones[Math.floor(Math.random() * overtones.length)];
-                    pluckNote(f, 4.0, 0.065, 'sine', 3000);
-                }, 2300);
-                musicState.synthTimers.push(t1);
-            } else if (preset === 'theta') {
-                // Sacred Geometry: Binaural theta-wave drift (6Hz beat) + arpeggiated chimes
-                makeDrone(144.0, 'sine', 0.15, 0);
-                makeDrone(150.0, 'sine', 0.15, 0);
-                const arp = [288, 360, 432, 576, 648, 864];
-                let step = 0;
-                const t1 = setInterval(() => {
-                    if (!musicState.isPlaying) return;
-                    pluckNote(arp[step % arp.length], 1.8, 0.09, 'triangle', 2600);
-                    step = (step + 1 + (Math.random() < 0.25 ? 2 : 0)) % arp.length;
-                }, 620);
-                musicState.synthTimers.push(t1);
-            } else {
-                // Hyperspace Drift: Deep psychedelic bass pulse + sweeping filter pads
-                const pad = makeDrone(65.41, 'sawtooth', 0.13, 0);
-                makeDrone(130.81, 'sawtooth', 0.08, 7);
-                const lfo = trackNode(ctx.createOscillator());
-                const lfoGain = trackNode(ctx.createGain());
-                lfo.frequency.value = 0.28;
-                lfoGain.gain.value = 420;
-                lfo.connect(lfoGain);
-                lfoGain.connect(pad.flt.frequency);
+                makeDrone(55.0, 'sine', 0.15, 0, 350);
+                makeDrone(110.0, 'triangle', 0.10, -3, 450);
+                const bowls = [220, 329.63, 440, 659.25, 880];
+                inst.timers.push(setInterval(() => {
+                    const f = bowls[randInt(0, bowls.length - 1)];
+                    pluckNote(f, 4.5, 0.09, 'sine', 2400);
+                    pluckNote(f * 2.76, 3.2, 0.03, 'sine', 3000);
+                }, 2200));
+            } else if (preset === 'liquidsun') {
+                const chord = [174.61, 220.0, 261.63, 329.63];
+                chord.forEach((f, idx) => {
+                    const d = makeDrone(f, 'sawtooth', 0.055, (idx - 1.5) * 7, 680);
+                    const lfo = addNode(ctx.createOscillator());
+                    const lg = addNode(ctx.createGain());
+                    lfo.frequency.value = 0.09 + idx * 0.03;
+                    lg.gain.value = 240;
+                    lfo.connect(lg);
+                    lg.connect(d.flt.frequency);
+                    lfo.start(now);
+                });
+                inst.timers.push(setInterval(() => {
+                    pluckNote(chord[randInt(0, chord.length - 1)] * 2, 2.0, 0.07, 'triangle', 1400);
+                }, 1350));
+            } else if (preset === 'hyperspace') {
+                const pad = makeDrone(65.41, 'sawtooth', 0.13, -5, 480);
+                makeDrone(130.81, 'sawtooth', 0.08, 7, 520);
+                const lfo = addNode(ctx.createOscillator());
+                const lg = addNode(ctx.createGain());
+                lfo.frequency.value = 0.22;
+                lg.gain.value = 380;
+                lfo.connect(lg);
+                lg.connect(pad.flt.frequency);
                 lfo.start(now);
-
-                const bassSeq = [65.41, 65.41, 77.78, 98.0, 65.41, 87.31];
-                let idx = 0;
-                const t1 = setInterval(() => {
-                    if (!musicState.isPlaying) return;
-                    pluckNote(bassSeq[idx % bassSeq.length], 0.42, 0.24, 'sawtooth', 520);
-                    if (idx % 2 === 0) {
-                        pluckNote(bassSeq[idx % bassSeq.length] * 4, 0.9, 0.06, 'triangle', 2200);
-                    }
-                    idx++;
-                }, 420);
-                musicState.synthTimers.push(t1);
-            }
-        }
-
-        function formatTime(sec) {
-            if (!isFinite(sec) || sec < 0) return '0:00';
-            const m = Math.floor(sec / 60);
-            const s = Math.floor(sec % 60);
-            return `${m}:${s < 10 ? '0' : ''}${s}`;
-        }
-
-        function updatePlayButtonUI() {
-            musicIconPlay.classList.toggle('hidden', musicState.isPlaying);
-            musicIconPause.classList.toggle('hidden', !musicState.isPlaying);
-        }
-
-        function renderTrackList() {
-            trackListEl.innerHTML = '';
-            musicState.tracks.forEach((tr, idx) => {
-                const isCurrent = idx === musicState.currentIndex;
-                const btn = document.createElement('button');
-                btn.className = `w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between gap-2 transition-colors ${
-                    isCurrent ? 'bg-fuchsia-500/25 border border-fuchsia-400/40 text-white' : 'hover:bg-white/10 text-white/75 border border-transparent'
-                }`;
-                btn.innerHTML = `
-                    <div class="min-w-0">
-                        <div class="text-xs font-medium truncate">${tr.title}</div>
-                        <div class="text-[10px] text-white/50 truncate">${tr.artist || 'Open Playlist'}</div>
-                    </div>
-                    <span class="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/10 text-white/60 shrink-0">${tr.type === 'synth' ? 'Synth' : 'Audio'}</span>
-                `;
-                btn.addEventListener('click', () => {
-                    loadAndPlayTrack(idx, true);
+                inst.timers.push(setInterval(() => {
+                    pluckNote(65.41, 1.4, 0.18, 'sine', 280);
+                }, 1600));
+            } else if (preset === 'mycelial') {
+                makeDrone(98.0, 'sine', 0.12, 0, 400);
+                const seq = [196.0, 246.94, 293.66, 369.99, 440.0, 587.33];
+                let step = 0;
+                inst.timers.push(setInterval(() => {
+                    pluckNote(seq[step % seq.length], 0.9, 0.11, 'triangle', 2000);
+                    step += (Math.random() < 0.35 ? 2 : 1);
+                }, 430));
+            } else if (preset === 'cathedral') {
+                const choir = [130.81, 164.81, 196.0, 261.63, 329.63];
+                choir.forEach((f, idx) => {
+                    makeDrone(f, idx % 2 === 0 ? 'sine' : 'triangle', 0.055, (idx - 2) * 5, 950);
                 });
-                trackListEl.appendChild(btn);
-            });
-        }
-
-        function loadAndPlayTrack(index, autoPlay = true) {
-            if (!musicState.tracks.length) return;
-            musicState.currentIndex = (index + musicState.tracks.length) % musicState.tracks.length;
-            const track = musicState.tracks[musicState.currentIndex];
-
-            trackTitleEl.textContent = track.title;
-            trackArtistEl.textContent = track.artist || 'Open Playlist';
-            musicProgress.value = 0;
-            trackTimeEl.textContent = '0:00';
-            renderTrackList();
-
-            stopSynthEngine();
-            stopHtmlAudio();
-
-            if (!autoPlay) {
-                musicState.isPlaying = false;
-                updatePlayButtonUI();
-                return;
-            }
-
-            ensureAudioContext();
-            musicState.isPlaying = true;
-            updatePlayButtonUI();
-
-            if (track.type === 'synth') {
-                musicState.synthElapsed = 0;
-                musicState.synthStartTime = performance.now();
-                startSynthPreset(track.preset);
+                inst.timers.push(setInterval(() => {
+                    pluckNote(choir[randInt(0, choir.length - 1)] * 2, 3.6, 0.05, 'sine', 1800);
+                }, 2400));
             } else {
-                if (!musicState.htmlAudio) {
-                    musicState.htmlAudio = new Audio();
-                    musicState.htmlAudio.crossOrigin = 'anonymous';
-                    musicState.htmlAudio.addEventListener('ended', () => {
-                        loadAndPlayTrack(musicState.currentIndex + 1, true);
-                    });
-                    musicState.htmlAudio.addEventListener('error', () => {
-                        showGithubStatus('Could not stream track (CORS or format). Skipping...', true);
-                    });
-                    try {
-                        musicState.mediaSource = musicState.audioCtx.createMediaElementSource(musicState.htmlAudio);
-                        musicState.mediaSource.connect(musicState.masterGain);
-                    } catch (_) {
-                        // Fallback if MediaElementSource fails
-                    }
-                }
-                musicState.htmlAudio.src = track.url;
-                musicState.htmlAudio.volume = musicState.volume;
-                musicState.htmlAudio.play().catch(() => {
-                    musicState.isPlaying = false;
-                    updatePlayButtonUI();
-                });
+                // mandala: pentatonic chimes + theta hum
+                makeDrone(144.0, 'sine', 0.11, 0, 450);
+                makeDrone(150.0, 'sine', 0.11, 0, 450);
+                const chimes = [432, 486, 540, 648, 729, 864];
+                inst.timers.push(setInterval(() => {
+                    pluckNote(chimes[randInt(0, chimes.length - 1)], 2.5, 0.085, 'sine', 3000);
+                }, 720));
             }
+
+            return inst;
         }
 
-        function toggleMusicPlay() {
-            const track = musicState.tracks[musicState.currentIndex];
-            if (!track) return;
-
-            if (musicState.isPlaying) {
-                musicState.isPlaying = false;
-                if (track.type === 'synth') {
-                    musicState.synthElapsed += (performance.now() - musicState.synthStartTime) / 1000;
-                    stopSynthEngine();
-                } else if (musicState.htmlAudio) {
-                    musicState.htmlAudio.pause();
-                }
-            } else {
-                ensureAudioContext();
-                musicState.isPlaying = true;
-                if (track.type === 'synth') {
-                    musicState.synthStartTime = performance.now();
-                    startSynthPreset(track.preset);
-                } else if (musicState.htmlAudio && musicState.htmlAudio.src) {
-                    musicState.htmlAudio.play().catch(() => {});
-                } else {
-                    loadAndPlayTrack(musicState.currentIndex, true);
-                    return;
-                }
+        function pickNextPresetIndex() {
+            let idx = randInt(0, AUDIO_PRESETS.length - 1);
+            if (idx === audioEngine.currentPresetIndex) {
+                idx = (idx + randInt(1, AUDIO_PRESETS.length - 1)) % AUDIO_PRESETS.length;
             }
-            updatePlayButtonUI();
+            return idx;
         }
 
-        // Progress bar updater
-        setInterval(() => {
-            if (!musicState.isPlaying) return;
-            const track = musicState.tracks[musicState.currentIndex];
-            if (!track) return;
+        function startRandomAudioTrack() {
+            if (audioEngine.activeTrack) return;
+            const idx = pickNextPresetIndex();
+            audioEngine.currentPresetIndex = idx;
+            audioEngine.activeTrack = createTrackInstance(AUDIO_PRESETS[idx], 1.2);
+        }
 
-            if (track.type === 'synth') {
-                const elapsed = musicState.synthElapsed + (performance.now() - musicState.synthStartTime) / 1000;
-                const dur = track.duration || 240;
-                if (elapsed >= dur) {
-                    loadAndPlayTrack(musicState.currentIndex + 1, true);
-                    return;
-                }
-                musicProgress.value = (elapsed / dur) * 100;
-                trackTimeEl.textContent = formatTime(elapsed);
-            } else if (musicState.htmlAudio && isFinite(musicState.htmlAudio.duration) && musicState.htmlAudio.duration > 0) {
-                const pct = (musicState.htmlAudio.currentTime / musicState.htmlAudio.duration) * 100;
-                musicProgress.value = pct;
-                trackTimeEl.textContent = formatTime(musicState.htmlAudio.currentTime);
-            }
-        }, 400);
+        function crossfadeToRandomTrack() {
+            if (!appState.hasInteracted) return;
+            const prev = audioEngine.activeTrack;
+            const idx = pickNextPresetIndex();
+            audioEngine.currentPresetIndex = idx;
+            audioEngine.activeTrack = createTrackInstance(AUDIO_PRESETS[idx], 1.2);
+            if (prev) disposeTrackInstance(prev, 1.2);
+        }
 
-        // Audio Analyser -> Shader Reactivity & Mini Visualizer Bars
         function updateAudioAnalysis() {
             let bass = 0;
             let mid = 0;
-
-            if (musicState.isPlaying && musicState.analyser && musicState.freqData) {
-                musicState.analyser.getByteFrequencyData(musicState.freqData);
-                const len = musicState.freqData.length;
-                for (let i = 0; i < 6; i++) bass += musicState.freqData[i];
-                for (let i = 6; i < 20; i++) mid += musicState.freqData[i];
-                bass = (bass / (6 * 255));
-                mid = (mid / (14 * 255));
-
-                // Draw mini 5-bar visualizer
-                miniVizCtx.clearRect(0, 0, miniVizCanvas.width, miniVizCanvas.height);
-                const barCount = 5;
-                const barW = 3.5;
-                const gap = 2.5;
-                for (let b = 0; b < barCount; b++) {
-                    const val = musicState.freqData[b * 3 + 1] / 255;
-                    const h = Math.max(3, val * miniVizCanvas.height);
-                    miniVizCtx.fillStyle = b % 2 === 0 ? '#e879f9' : '#38bdf8';
-                    miniVizCtx.fillRect(b * (barW + gap), miniVizCanvas.height - h, barW, h);
-                }
-            } else {
-                miniVizCtx.clearRect(0, 0, miniVizCanvas.width, miniVizCanvas.height);
-                for (let b = 0; b < 5; b++) {
-                    miniVizCtx.fillStyle = 'rgba(255,255,255,0.22)';
-                    miniVizCtx.fillRect(b * 6, miniVizCanvas.height - 3, 3.5, 3);
-                }
+            if (audioEngine.activeTrack && audioEngine.analyser && audioEngine.freqData) {
+                audioEngine.analyser.getByteFrequencyData(audioEngine.freqData);
+                for (let i = 0; i < 6; i++) bass += audioEngine.freqData[i];
+                for (let i = 6; i < 20; i++) mid += audioEngine.freqData[i];
+                bass /= (6 * 255);
+                mid /= (14 * 255);
             }
-
-            // Smooth decay
             appState.audioBass += (bass - appState.audioBass) * 0.18;
             appState.audioMid += (mid - appState.audioMid) * 0.18;
         }
 
-        // GitHub Open Playlist Loader
-        function showGithubStatus(msg, isError = false) {
-            githubStatus.textContent = msg;
-            githubStatus.className = `text-[11px] mt-1.5 ${isError ? 'text-rose-300' : 'text-emerald-300'}`;
-            githubStatus.classList.remove('hidden');
-        }
-
-        async function loadGithubPlaylist(rawInput, saveToStorage = true) {
-            const input = rawInput.trim();
-            if (!input) {
-                showGithubStatus('Enter owner/repo, owner/repo/folder, or a raw JSON URL.', true);
-                return;
-            }
-            showGithubStatus('Connecting to GitHub...', false);
-
-            try {
-                let loadedTracks = [];
-
-                if (/^https?:\/\//i.test(input)) {
-                    // Direct raw playlist.json URL
-                    const res = await fetch(input);
-                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                    const data = await res.json();
-                    const arr = Array.isArray(data) ? data : (data.tracks || []);
-                    loadedTracks = arr
-                        .filter(item => item && item.url)
-                        .map((item, i) => ({
-                            id: `gh-json-${i}`,
-                            title: item.title || `Track ${i + 1}`,
-                            artist: item.artist || 'GitHub Playlist',
-                            url: item.url,
-                            type: 'audio'
-                        }));
-                } else {
-                    // GitHub Contents API: owner/repo or owner/repo/path/to/folder
-                    const clean = input.replace(/^https?:\/\/github\.com\//i, '').replace(/^\/+|\/+$/g, '');
-                    const parts = clean.split('/');
-                    if (parts.length < 2) throw new Error('Use format: owner/repo or owner/repo/folder');
-                    const owner = parts[0];
-                    const repo = parts[1];
-                    const path = parts.slice(2).join('/');
-                    const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${path}`;
-
-                    const res = await fetch(apiUrl);
-                    if (!res.ok) throw new Error(`GitHub API ${res.status}`);
-                    const items = await res.json();
-                    if (!Array.isArray(items)) throw new Error('Path is not a directory');
-
-                    const audioExts = /\.(mp3|wav|ogg|m4a)$/i;
-                    loadedTracks = items
-                        .filter(f => f.type === 'file' && audioExts.test(f.name) && f.download_url)
-                        .map((f, i) => ({
-                            id: `gh-file-${i}`,
-                            title: f.name.replace(audioExts, '').replace(/[-_]+/g, ' '),
-                            artist: `${owner}/${repo}`,
-                            url: f.download_url,
-                            type: 'audio'
-                        }));
-                }
-
-                if (!loadedTracks.length) {
-                    throw new Error('No .mp3, .wav, .ogg, or .m4a tracks found.');
-                }
-
-                musicState.tracks = loadedTracks;
-                playlistSourceBadge.textContent = 'GitHub Open';
-                if (saveToStorage) {
-                    localStorage.setItem('lucid_vision_github_playlist', input);
-                }
-                showGithubStatus(`Loaded ${loadedTracks.length} track(s) from GitHub.`, false);
-                loadAndPlayTrack(0, true);
-            } catch (err) {
-                showGithubStatus(`Failed: ${err.message}`, true);
-            }
-        }
-
         // =========================================================================
-        // 8. EVENT LISTENERS (DESKTOP SPACEBAR + HOLD-TO-WARP + MOBILE TAP + CONTROLS)
+        // 8. EVENT LISTENERS (SPACEBAR + HOLD-TO-WARP + MOBILE TAP + CONTROLS)
         // =========================================================================
-
-        // Keyboard: Spacebar shifts realm (ignore when typing in GitHub input)
         window.addEventListener('keydown', (e) => {
-            if (document.activeElement === githubInput) return;
             if (e.code === 'Space') {
                 e.preventDefault();
                 shiftRealm();
             }
         });
 
-        // Prevent long-press context menu on canvas (essential for mobile hold-to-accelerate)
         canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-        // Smart Tap (< 220ms) vs. Hold (>= 220ms) on Canvas for both Mouse & Mobile Touch
         let pointerState = null;
         let holdThresholdTimer = null;
 
@@ -1623,6 +1232,7 @@
 
         canvas.addEventListener('pointerdown', (e) => {
             if (e.button !== 0 && e.pointerType === 'mouse') return;
+            handleFirstInteraction();
             canvas.setPointerCapture?.(e.pointerId);
             pointerState = {
                 id: e.pointerId,
@@ -1640,7 +1250,6 @@
                     pointerState.held = true;
                     appState.holdBoostActive = true;
                     warpGauge.classList.add('visible');
-                    introOverlay.classList.add('ui-hidden');
                 }
             }, 220);
         });
@@ -1664,7 +1273,6 @@
             appState.holdBoostActive = false;
             warpGauge.classList.remove('visible');
 
-            // Quick tap (< 220ms) with minimal movement shifts realm
             if (!wasHeld && dt < 220 && Math.hypot(dx, dy) < 24) {
                 shiftRealm();
             }
@@ -1673,108 +1281,21 @@
         canvas.addEventListener('pointerup', endCanvasPointer);
         canvas.addEventListener('pointercancel', endCanvasPointer);
 
-        // Wake controls on mouse movement
         window.addEventListener('mousemove', () => {
             wakeControls();
         }, { passive: true });
 
-        // Prevent UI panels from triggering canvas tap/hold
+        // Prevent utility bar from triggering canvas tap/hold
+        const controlsWrapper = document.getElementById('controls-wrapper');
         const stopProp = (e) => e.stopPropagation();
-        [document.getElementById('controls-wrapper'), musicWrapper].forEach(el => {
-            el.addEventListener('pointerdown', stopProp);
-            el.addEventListener('pointerup', stopProp);
-            el.addEventListener('click', stopProp);
-            el.addEventListener('mouseenter', () => { appState.isHoveringUI = true; wakeControls(); });
-            el.addEventListener('mouseleave', () => { appState.isHoveringUI = false; wakeControls(); });
-        });
-
-        // Music Player Controls
-        btnMusicPlay.addEventListener('click', toggleMusicPlay);
-        btnMusicPrev.addEventListener('click', () => loadAndPlayTrack(musicState.currentIndex - 1, true));
-        btnMusicNext.addEventListener('click', () => loadAndPlayTrack(musicState.currentIndex + 1, true));
-
-        musicVolume.addEventListener('input', (e) => {
-            musicState.volume = parseFloat(e.target.value);
-            if (musicState.masterGain) musicState.masterGain.gain.value = musicState.volume;
-            if (musicState.htmlAudio) musicState.htmlAudio.volume = musicState.volume;
-        });
-
-        musicProgress.addEventListener('input', (e) => {
-            const pct = parseFloat(e.target.value) / 100;
-            const track = musicState.tracks[musicState.currentIndex];
-            if (!track) return;
-            if (track.type === 'synth') {
-                musicState.synthElapsed = pct * (track.duration || 240);
-                musicState.synthStartTime = performance.now();
-            } else if (musicState.htmlAudio && isFinite(musicState.htmlAudio.duration)) {
-                musicState.htmlAudio.currentTime = pct * musicState.htmlAudio.duration;
-            }
-        });
-
-        function setDrawerOpen(open) {
-            appState.drawerOpen = open;
-            playlistDrawer.classList.toggle('hidden', !open);
-            btnPlaylistToggle.classList.toggle('active', open);
-            wakeControls();
-        }
-
-        btnPlaylistToggle.addEventListener('click', () => setDrawerOpen(!appState.drawerOpen));
-        btnCloseDrawer.addEventListener('click', () => setDrawerOpen(false));
-
-        btnLoadGithub.addEventListener('click', () => loadGithubPlaylist(githubInput.value, true));
-        githubInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') loadGithubPlaylist(githubInput.value, true);
-        });
-
-        btnUseBuiltin.addEventListener('click', () => {
-            musicState.tracks = [...BUILTIN_TRACKS];
-            playlistSourceBadge.textContent = 'Built-in Synth';
-            showGithubStatus('Switched to built-in mystic Web Audio synthesizer.', false);
-            loadAndPlayTrack(0, true);
-        });
-
-        localAudioInput.addEventListener('change', (e) => {
-            const files = Array.from(e.target.files || []);
-            if (!files.length) return;
-            musicState.tracks = files.map((file, i) => ({
-                id: `local-${i}`,
-                title: file.name.replace(/\.[^/.]+$/, ''),
-                artist: 'Local Audio',
-                url: URL.createObjectURL(file),
-                type: 'audio'
-            }));
-            playlistSourceBadge.textContent = 'Local Files';
-            showGithubStatus(`Loaded ${files.length} local audio file(s).`, false);
-            loadAndPlayTrack(0, true);
-        });
-
-        btnCopyJson.addEventListener('click', () => {
-            const sample = JSON.stringify([
-                { title: 'Modern Mantra', artist: 'Artist Name', url: 'https://raw.githubusercontent.com/owner/repo/main/modern-mantra.mp3' },
-                { title: 'Dreamcatcher', artist: 'Artist Name', url: 'https://raw.githubusercontent.com/owner/repo/main/dreamcatcher.mp3' }
-            ], null, 2);
-            const ta = document.createElement('textarea');
-            ta.value = sample;
-            ta.style.position = 'fixed';
-            ta.style.opacity = '0';
-            document.body.appendChild(ta);
-            ta.select();
-            try {
-                document.execCommand('copy');
-                showGithubStatus('Copied playlist.json template to clipboard!', false);
-            } catch (_) {
-                showGithubStatus('Copy failed. Please copy manually.', true);
-            }
-            document.body.removeChild(ta);
-        });
-
-        // Control Bar Buttons
-        btnShift.addEventListener('click', () => {
-            shiftRealm();
-            wakeControls();
-        });
+        controlsWrapper.addEventListener('pointerdown', stopProp);
+        controlsWrapper.addEventListener('pointerup', stopProp);
+        controlsWrapper.addEventListener('click', stopProp);
+        controlsWrapper.addEventListener('mouseenter', () => { appState.isHoveringUI = true; wakeControls(); });
+        controlsWrapper.addEventListener('mouseleave', () => { appState.isHoveringUI = false; wakeControls(); });
 
         btnAuto.addEventListener('click', () => {
+            handleFirstInteraction();
             appState.autoMorph = !appState.autoMorph;
             btnAuto.classList.toggle('active', appState.autoMorph);
             resetAutoMorphTimer();
@@ -1782,6 +1303,7 @@
         });
 
         btnPlay.addEventListener('click', () => {
+            handleFirstInteraction();
             appState.isPaused = !appState.isPaused;
             iconPause.classList.toggle('hidden', appState.isPaused);
             iconPlay.classList.toggle('hidden', !appState.isPaused);
@@ -1790,25 +1312,32 @@
         });
 
         btnSpeed.addEventListener('click', () => {
+            handleFirstInteraction();
             appState.speedIndex = (appState.speedIndex + 1) % SPEEDS.length;
             btnSpeed.textContent = SPEEDS[appState.speedIndex].label;
             wakeControls();
         });
 
         btnFullscreen.addEventListener('click', () => {
-            if (!document.fullscreenElement) {
-                document.documentElement.requestFullscreen?.().catch(() => {});
+            handleFirstInteraction();
+            if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)?.call(document.documentElement)?.catch?.(() => {});
             } else {
-                document.exitFullscreen?.().catch(() => {});
+                (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
             }
+            scheduleResizeRechecks();
             wakeControls();
         });
 
-        document.addEventListener('fullscreenchange', () => {
-            const isFs = !!document.fullscreenElement;
+        function onFullscreenChange() {
+            const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
             iconFsEnter.classList.toggle('hidden', isFs);
             iconFsExit.classList.toggle('hidden', !isFs);
-        });
+            scheduleResizeRechecks();
+        }
+
+        document.addEventListener('fullscreenchange', onFullscreenChange);
+        document.addEventListener('webkitfullscreenchange', onFullscreenChange);
 
         btnToggleUi.addEventListener('click', () => {
             const isCurrentlyHidden = controlBar.classList.contains('ui-hidden');
@@ -1817,14 +1346,19 @@
                 wakeControls();
             } else {
                 appState.uiVisible = false;
-                setDrawerOpen(false);
                 clearTimeout(appState.idleTimer);
                 controlBar.classList.add('ui-hidden');
-                musicBar.classList.add('ui-hidden');
             }
         });
 
         window.addEventListener('resize', handleResize);
+        window.addEventListener('orientationchange', scheduleResizeRechecks);
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', handleResize);
+        }
+        if (typeof ResizeObserver !== 'undefined') {
+            new ResizeObserver(() => handleResize()).observe(document.documentElement);
+        }
 
         // =========================================================================
         // 9. BOOTSTRAP
@@ -1842,22 +1376,8 @@
                 uploadStateUniforms('B', appState.stateB);
             }
 
-            // Initialize Music Player UI & restore saved GitHub playlist URL if present
-            renderTrackList();
-            const savedGh = localStorage.getItem('lucid_vision_github_playlist');
-            if (savedGh) {
-                githubInput.value = savedGh;
-            }
-
-            // Fade out initial hint after 4.5 seconds
-            setTimeout(() => {
-                introOverlay.classList.add('ui-hidden');
-            }, 4500);
-
-            // Start idle timer for control bars
             wakeControls();
 
-            // Start 60fps render loop
             appState.lastFrameTime = performance.now();
             requestAnimationFrame(animate);
         };
