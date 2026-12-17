@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>LUCID VISION — Infinite Psychedelic Synthesizer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Space+Grotesk:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #05020a;
+            font-family: 'Inter', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        #visual-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            display: block;
+            cursor: pointer;
+            touch-action: none;
+        }
+        .font-display {
+            font-family: 'Space Grotesk', sans-serif;
+        }
+        .glass-pill {
+            background: rgba(10, 6, 20, 0.45);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+        .fade-transition {
+            transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .ui-hidden {
+            opacity: 0 !important;
+            pointer-events: none !important;
+            transform: translateY(8px);
+        }
+        .ctrl-btn {
+            transition: all 0.2s ease;
+        }
+        .ctrl-btn:hover {
+            background: rgba(255, 255, 255, 0.18);
+            color: #ffffff;
+        }
+        .ctrl-btn:active {
+            transform: scale(0.93);
+        }
+        .ctrl-btn.active {
+            background: rgba(192, 132, 252, 0.32);
+            border-color: rgba(216, 180, 254, 0.55);
+            color: #f3e8ff;
+        }
+    </style>
+</head>
+<body class="text-white antialiased">
+
+    <!-- Full-Viewport Procedural Visual Canvas -->
+    <canvas id="visual-canvas" aria-label="Lucid Vision Psychedelic Visual Canvas"></canvas>
+
+    <!-- Initial Intro Hint Overlay (auto-fades after 4 seconds) -->
+    <div id="intro-overlay" class="fixed inset-0 z-20 flex items-center justify-center pointer-events-none px-4 fade-transition">
+        <div class="glass-pill rounded-full px-6 py-3 sm:px-8 sm:py-3.5 text-center max-w-full">
+            <span class="font-display tracking-[0.22em] text-xs sm:text-sm font-semibold text-purple-200 uppercase">LUCID VISION</span>
+            <span class="mx-2 sm:mx-3 text-white/30">—</span>
+            <span class="text-xs sm:text-sm text-white/85 font-light tracking-wide">Press <kbd class="px-1.5 py-0.5 mx-0.5 text-[11px] font-medium bg-white/15 rounded border border-white/20">SPACE</kbd> or <span class="font-medium text-white">TAP</span> anywhere to shift realms</span>
+        </div>
+    </div>
+
+    <!-- Brief Realm Indicator (Bottom-Left, auto-fades after 2.5 seconds) -->
+    <div id="realm-toast" class="fixed bottom-5 left-5 z-20 pointer-events-none fade-transition ui-hidden">
+        <div class="glass-pill rounded-full px-4 py-2 flex items-center gap-2.5">
+            <span class="w-2 h-2 rounded-full bg-fuchsia-400 animate-pulse shadow-[0_0_10px_#e879f9]"></span>
+            <span id="realm-label" class="font-display text-[11px] sm:text-xs tracking-[0.18em] uppercase text-white/90 font-medium">
+                REALM #1024 · DMT HYPERSPACE
+            </span>
+        </div>
+    </div>
+
+    <!-- Discreet Floating Control Bar (Bottom-Right) -->
+    <div id="controls-wrapper" class="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-30 flex items-center gap-2">
+        <!-- Main Controls Panel -->
+        <div id="control-bar" class="glass-pill rounded-full p-1.5 flex items-center gap-1 sm:gap-1.5 fade-transition opacity-75 hover:opacity-100">
+            <!-- Shift Visual Button -->
+            <button id="btn-shift" title="Shift Realm (Space / Tap)" class="ctrl-btn rounded-full px-3 py-2 text-xs font-medium text-white/85 flex items-center gap-1.5 border border-transparent">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z"/>
+                </svg>
+                <span class="hidden sm:inline">Shift</span>
+            </button>
+
+            <!-- Auto-Morph Toggle -->
+            <button id="btn-auto" title="Auto-Morph every 12s" class="ctrl-btn rounded-full px-3 py-2 text-xs font-medium text-white/80 flex items-center gap-1.5 border border-transparent">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/>
+                </svg>
+                <span class="hidden md:inline">Auto</span>
+            </button>
+
+            <!-- Play / Pause Toggle -->
+            <button id="btn-play" title="Pause / Resume" class="ctrl-btn rounded-full p-2 text-white/80 border border-transparent" aria-label="Pause or Resume">
+                <svg id="icon-pause" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M6 5h4v14H6V5zm8 0h4v14h-4V5z"/>
+                </svg>
+                <svg id="icon-play" class="w-3.5 h-3.5 hidden" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M8 5v14l11-7z"/>
+                </svg>
+            </button>
+
+            <!-- Speed Cycle Button (Slow / Normal / Hyper) -->
+            <button id="btn-speed" title="Cycle Speed (Slow / Normal / Hyper)" class="ctrl-btn rounded-full px-2.5 py-2 text-[11px] font-display tracking-wider uppercase text-white/80 border border-transparent min-w-[58px]">
+                Normal
+            </button>
+
+            <!-- Fullscreen Toggle -->
+            <button id="btn-fullscreen" title="Toggle Fullscreen" class="ctrl-btn rounded-full p-2 text-white/80 border border-transparent" aria-label="Toggle Fullscreen">
+                <svg id="icon-fs-enter" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15"/>
+                </svg>
+                <svg id="icon-fs-exit" class="w-3.5 h-3.5 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5l5.25 5.25"/>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Tiny Toggle Icon to show/hide controls when idle -->
+        <button id="btn-toggle-ui" title="Show/Hide Controls" class="glass-pill ctrl-btn rounded-full p-2.5 text-white/60 hover:text-white opacity-40 hover:opacity-100 transition-opacity" aria-label="Toggle Controls">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75"/>
+            </svg>
+        </button>
+    </div>
+
+    <script>
+    (() => {
+        'use strict';
+
+        // =========================================================================
+        // 1. REALM ARCHETYPES & PROCEDURAL GENERATOR
+        // =========================================================================
+        const ARCHETYPES = [
+            { id: 0, name: 'DMT HYPERSPACE' },
+            { id: 1, name: 'SACRED KALEIDOSCOPE' },
+            { id: 2, name: 'LSD LIQUID WARP' },
+            { id: 3, name: 'MYCELIAL BIOLUMINESCENCE' },
+            { id: 4, name: 'KIFS CATHEDRAL' },
+            { id: 5, name: 'CHROMATIC MOIRÉ VORTEX' }
+        ];
+
+        // Curated psychedelic palette bases (Inigo Quilez cosine palette coefficients)
+        // Each generation also mutates these with random phase & frequency shifts for infinite variety.
+        const PALETTE_PRESETS = [
+            // Acid Rainbow
+            { a: [0.5, 0.5, 0.5], b: [0.5, 0.5, 0.5], c: [1.0, 1.0, 1.0], d: [0.00, 0.33, 0.67] },
+            // Ultraviolet DMT
+            { a: [0.5, 0.4, 0.55], b: [0.5, 0.5, 0.45], c: [1.0, 1.0, 1.0], d: [0.80, 0.15, 0.45] },
+            // Cosmic Gold & Indigo
+            { a: [0.5, 0.45, 0.4], b: [0.5, 0.45, 0.5], c: [1.0, 0.9, 0.8], d: [0.10, 0.25, 0.60] },
+            // Bioluminescent Emerald & Cyan
+            { a: [0.4, 0.55, 0.55], b: [0.5, 0.45, 0.45], c: [0.9, 1.0, 1.0], d: [0.35, 0.05, 0.20] },
+            // Neon Magenta & Electric Lime
+            { a: [0.55, 0.45, 0.5], b: [0.45, 0.55, 0.5], c: [1.2, 1.0, 1.1], d: [0.65, 0.20, 0.85] },
+            // Sunset Plasma
+            { a: [0.55, 0.4, 0.45], b: [0.45, 0.5, 0.5], c: [1.0, 0.8, 1.0], d: [0.00, 0.15, 0.40] }
+        ];
+
+        function randRange(min, max) {
+            return min + Math.random() * (max - min);
+        }
+
+        function randInt(min, max) {
+            return Math.floor(randRange(min, max + 1));
+        }
+
+        function generateRealmState(excludeType = -1) {
+            // Pick a primary archetype (avoiding immediate repeat when possible)
+            let type = randInt(0, ARCHETYPES.length - 1);
+            if (type === excludeType) {
+                type = (type + randInt(1, ARCHETYPES.length - 1)) % ARCHETYPES.length;
+            }
+
+            // Pick and procedurally mutate a cosine color palette
+            const base = PALETTE_PRESETS[randInt(0, PALETTE_PRESETS.length - 1)];
+            const phaseShift = Math.random();
+            const palA = base.a.map(v => Math.min(0.65, Math.max(0.35, v + randRange(-0.08, 0.08))));
+            const palB = base.b.map(v => Math.min(0.60, Math.max(0.40, v + randRange(-0.08, 0.08))));
+            const palC = base.c.map(v => Math.min(1.8, Math.max(0.7, v + randRange(-0.25, 0.45))));
+            const palD = base.d.map(v => (v + phaseShift + randRange(-0.12, 0.12)) % 1.0);
+
+            const dir = Math.random() < 0.5 ? -1.0 : 1.0;
+
+            return {
+                id: randInt(1000, 9999),
+                type: type,
+                name: ARCHETYPES[type].name,
+                // params1: [symmetryFolds, scale, warpIntensity, rotSpeed]
+                params1: [
+                    randInt(3, 16),
+                    randRange(0.75, 2.15),
+                    randRange(0.55, 1.85),
+                    dir * randRange(0.15, 0.65)
+                ],
+                // params2: [pulseRate, colorCycleSpeed, chromaAberration, secondaryMod]
+                params2: [
+                    randRange(0.4, 1.6),
+                    randRange(0.12, 0.48),
+                    randRange(0.003, 0.014),
+                    randRange(0.0, 1.0)
+                ],
+                palA,
+                palB,
+                palC,
+                palD
+            };
+        }
+
+        // =========================================================================
+        // 2. WEBGL SHADER SOURCE (6 PSYCHEDELIC ARCHETYPES + SMOOTH MORPHING)
+        // =========================================================================
+        const VERTEX_SHADER_SRC = `
+            attribute vec2 a_position;
+            void main() {
+                gl_Position = vec4(a_position, 0.0, 1.0);
+            }
+        `;
+
+        const FRAGMENT_SHADER_SRC = `
+            #ifdef GL_FRAGMENT_PRECISION_HIGH
+                precision highp float;
+            #else
+                precision mediump float;
+            #endif
+
+            uniform vec2 u_resolution;
+            uniform float u_time;
+            uniform float u_mix;
+            uniform float u_surge;
+
+            // State A uniforms
+            uniform float u_typeA;
+            uniform vec4 u_paramsA1; // symmetry, scale, warp, rotSpeed
+            uniform vec4 u_paramsA2; // pulseRate, colorSpeed, chroma, secondaryMod
+            uniform vec3 u_palA_a;
+            uniform vec3 u_palA_b;
+            uniform vec3 u_palA_c;
+            uniform vec3 u_palA_d;
+
+            // State B uniforms
+            uniform float u_typeB;
+            uniform vec4 u_paramsB1;
+            uniform vec4 u_paramsB2;
+            uniform vec3 u_palB_a;
+            uniform vec3 u_palB_b;
+            uniform vec3 u_palB_c;
+            uniform vec3 u_palB_d;
+
+            const float PI = 3.14159265359;
+            const float TAU = 6.28318530718;
+
+            mat2 rot(float a) {
+                float s = sin(a), c = cos(a);
+                return mat2(c, -s, s, c);
+            }
+
+            // Inigo Quilez procedural cosine palette
+            vec3 palette(float t, vec3 a, vec3 b, vec3 c, vec3 d) {
+                return a + b * cos(TAU * (c * t + d));
+            }
+
+            // Hash & Value Noise for fBm and Voronoi
+            vec2 hash22(vec2 p) {
+                p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
+                return fract(sin(p) * 43758.5453123);
+            }
+
+            float hash21(vec2 p) {
+                p = fract(p * vec2(234.34, 435.345));
+                p += dot(p, p + 34.23);
+                return fract(p.x * p.y);
+            }
+
+            float noise(vec2 p) {
+                vec2 i = floor(p);
+                vec2 f = fract(p);
+                vec2 u = f * f * (3.0 - 2.0 * f);
+                float a = hash21(i);
+                float b = hash21(i + vec2(1.0, 0.0));
+                float c = hash21(i + vec2(0.0, 1.0));
+                float d = hash21(i + vec2(1.0, 1.0));
+                return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+            }
+
+            float fbm(vec2 p) {
+                float v = 0.0;
+                float amp = 0.5;
+                mat2 m = mat2(1.6, 1.2, -1.2, 1.6);
+                for (int i = 0; i < 4; i++) {
+                    v += amp * noise(p);
+                    p = m * p;
+                    amp *= 0.5;
+                }
+                return v;
+            }
+
+            // N-fold Kaleidoscope polar fold
+            vec2 kaleido(vec2 uv, float folds) {
+                float a = atan(uv.y, uv.x);
+                float r = length(uv);
+                float sector = TAU / max(3.0, folds);
+                a = mod(a, sector);
+                a = abs(a - sector * 0.5);
+                return vec2(cos(a), sin(a)) * r;
+            }
+
+            // -----------------------------------------------------------------
+            // ARCHETYPE 0: DMT Hyperspace Tunnel
+            // -----------------------------------------------------------------
+            vec2 sceneDMT(vec2 uv, float t, vec4 p1, vec4 p2) {
+                float folds = p1.x;
+                float scale = p1.y;
+                float warp = p1.z;
+                float rSpeed = p1.w;
+
+                uv *= rot(t * rSpeed * 0.4);
+                float r = length(uv);
+                float a = atan(uv.y, uv.x);
+
+                // Polar tunnel projection
+                float depth = 1.0 / (r + 0.08) + t * (1.2 + p2.x * 0.6);
+                float angleFold = abs(fract(a * folds / TAU + 0.5) - 0.5) * 2.0;
+
+                vec2 tun = vec2(angleFold * 2.5 * scale, depth * 0.85 * scale);
+                tun += 0.25 * warp * vec2(sin(depth * 2.0 - t), cos(angleFold * PI * 2.0 + t));
+
+                // Sacred tessellation lattice
+                vec2 g = abs(fract(tun) - 0.5);
+                float lattice = min(g.x, g.y);
+                float neon = 0.045 / (lattice + 0.025);
+
+                // Secondary diamond interference
+                vec2 g2 = abs(fract(tun * rot(0.785398) * 1.5) - 0.5);
+                float gem = 0.035 / (abs(g2.x + g2.y - 0.45) + 0.03);
+
+                float val = (neon * 0.55 + gem * 0.45) * smoothstep(0.0, 0.25, r);
+                float phase = depth * 0.22 + angleFold * 0.8 + sin(r * 6.0 - t * p2.x) * 0.2;
+                return vec2(val, phase);
+            }
+
+            // -----------------------------------------------------------------
+            // ARCHETYPE 1: Sacred Geometry Kaleidoscope
+            // -----------------------------------------------------------------
+            vec2 sceneKaleido(vec2 uv, float t, vec4 p1, vec4 p2) {
+                float folds = p1.x;
+                float scale = p1.y;
+                float warp = p1.z;
+                float rSpeed = p1.w;
+
+                uv *= rot(t * rSpeed * 0.35);
+                vec2 k = kaleido(uv, folds);
+                float r0 = length(uv);
+
+                float accum = 0.0;
+                float phase = r0 * 1.5;
+
+                vec2 p = k * scale;
+                for (int i = 0; i < 4; i++) {
+                    p = abs(p) / max(0.18, dot(p, p)) - (0.65 + 0.15 * sin(t * p2.x + float(i)));
+                    p *= rot(t * 0.2 * rSpeed + float(i) * 0.6);
+                    float d = length(p);
+                    float ring = abs(sin(d * 5.0 * warp - t * 1.6));
+                    accum += 0.06 / (ring + 0.045);
+                    phase += d * 0.25;
+                }
+
+                // Mandala filigree circles
+                float mandala = abs(sin(r0 * 12.0 * scale - t * 2.0) * cos(atan(k.y, k.x) * folds));
+                accum = accum * 0.28 + 0.05 / (mandala + 0.05);
+                return vec2(accum, phase);
+            }
+
+            // -----------------------------------------------------------------
+            // ARCHETYPE 2: LSD Liquid Domain Warp
+            // -----------------------------------------------------------------
+            vec2 sceneLiquid(vec2 uv, float t, vec4 p1, vec4 p2) {
+                float scale = p1.y * 1.4;
+                float warp = p1.z * 1.3;
+                float rSpeed = p1.w;
+
+                vec2 p = uv * rot(t * rSpeed * 0.18) * scale;
+                vec2 q = vec2(
+                    fbm(p + vec2(0.0, 0.0) + t * 0.18),
+                    fbm(p + vec2(5.2, 1.3) - t * 0.15)
+                );
+
+                vec2 r = vec2(
+                    fbm(p + 3.2 * warp * q + vec2(1.7, 9.2) + 0.22 * t),
+                    fbm(p + 3.2 * warp * q + vec2(8.3, 2.8) - 0.19 * t)
+                );
+
+                float f = fbm(p + 2.8 * warp * r);
+
+                // Iridescent oil-slick contour lines
+                float ridges = sin(f * 14.0 + length(r) * 6.0 - t * p2.x * 2.0);
+                float glow = 0.65 + 0.55 * ridges + 0.35 * length(q);
+                float phase = f * 1.8 + length(q) * 0.9 + length(r) * 0.7;
+                return vec2(glow, phase);
+            }
+
+            // -----------------------------------------------------------------
+            // ARCHETYPE 3: Mushroom Organic Bioluminescence (Voronoi)
+            // -----------------------------------------------------------------
+            vec2 sceneOrganic(vec2 uv, float t, vec4 p1, vec4 p2) {
+                float scale = p1.y * 3.0;
+                float warp = p1.z;
+                float rSpeed = p1.w;
+
+                // Subtle organic swirl
+                float rad = length(uv);
+                uv *= rot(sin(rad * 2.5 - t * p2.x) * 0.45 * warp + t * rSpeed * 0.2);
+
+                vec2 p = uv * scale;
+                vec2 n = floor(p);
+                vec2 f = fract(p);
+
+                float md1 = 8.0;
+                float md2 = 8.0;
+                float cellId = 0.0;
+
+                for (int j = -1; j <= 1; j++) {
+                    for (int i = -1; i <= 1; i++) {
+                        vec2 g = vec2(float(i), float(j));
+                        vec2 o = hash22(n + g);
+                        o = 0.5 + 0.45 * sin(t * (0.7 + p2.x * 0.4) + TAU * o);
+                        vec2 diff = g + o - f;
+                        float d = length(diff);
+                        if (d < md1) {
+                            md2 = md1;
+                            md1 = d;
+                            cellId = o.x + o.y;
+                        } else if (d < md2) {
+                            md2 = d;
+                        }
+                    }
+                }
+
+                // Glowing mycelial membrane edges + pulsing spore cores
+                float edge = md2 - md1;
+                float membrane = 0.045 / (edge + 0.035);
+                float spore = smoothstep(0.35, 0.0, md1) * (0.7 + 0.3 * sin(t * 3.0 + cellId * 6.0));
+
+                float val = membrane * 0.65 + spore * 1.1;
+                float phase = md1 * 1.4 + cellId * 0.65 + rad * 0.5;
+                return vec2(val, phase);
+            }
+
+            // -----------------------------------------------------------------
+            // ARCHETYPE 4: KIFS Fractal Cathedral
+            // -----------------------------------------------------------------
+            vec2 sceneKIFS(vec2 uv, float t, vec4 p1, vec4 p2) {
+                float scale = p1.y;
+                float warp = p1.z;
+                float rSpeed = p1.w;
+
+                vec2 p = uv * rot(t * rSpeed * 0.25) * (1.25 * scale);
+                float zoom = 1.0 + 0.18 * sin(t * p2.x);
+                p *= zoom;
+
+                float trap = 1e5;
+                float glow = 0.0;
+
+                for (int i = 0; i < 6; i++) {
+                    p = abs(p);
+                    if (p.x < p.y) p = p.yx;
+                    p -= vec2(0.55 + 0.12 * sin(t * 0.5 + float(i)), 0.35 + 0.1 * cos(t * 0.4));
+                    p *= rot(0.45 * warp + t * 0.12 * rSpeed);
+                    p *= 1.38;
+
+                    float d = min(abs(p.x), abs(p.y));
+                    trap = min(trap, length(p));
+                    glow += 0.028 / (d + 0.025);
+                }
+
+                float val = glow * 0.22 + 0.18 / (trap + 0.15);
+                float phase = trap * 0.9 + length(uv) * 0.8 + glow * 0.06;
+                return vec2(val, phase);
+            }
+
+            // -----------------------------------------------------------------
+            // ARCHETYPE 5: Chromatic Moiré Vortex
+            // -----------------------------------------------------------------
+            vec2 sceneMoire(vec2 uv, float t, vec4 p1, vec4 p2) {
+                float folds = p1.x;
+                float scale = p1.y;
+                float warp = p1.z;
+                float rSpeed = p1.w;
+
+                float r = length(uv);
+                float a = atan(uv.y, uv.x);
+
+                // Logarithmic spiral coordinates
+                float logR = log(r + 0.001);
+                float spiral1 = sin(logR * 12.0 * scale + a * floor(folds * 0.5 + 2.0) - t * 2.2 * p2.x);
+                float spiral2 = cos(logR * 9.0 * scale - a * floor(folds * 0.5 + 1.0) + t * 1.7 * rSpeed);
+
+                // Offset interference center
+                vec2 off = vec2(cos(t * 0.7), sin(t * 0.9)) * 0.32 * warp;
+                float r2 = length(uv - off);
+                float rings = sin(r2 * 22.0 * scale - t * 3.0);
+
+                float moire = spiral1 * spiral2 + rings * 0.55;
+                float val = 0.55 + 0.55 * moire + 0.06 / (abs(moire) + 0.06);
+                float phase = logR * 0.45 + a / TAU + moire * 0.35;
+                return vec2(val, phase);
+            }
+
+            // Dispatcher for a single realm state
+            vec3 evalRealm(vec2 uv, float t, float typeId, vec4 p1, vec4 p2, vec3 pa, vec3 pb, vec3 pc, vec3 pd) {
+                vec2 res;
+                if (typeId < 0.5) {
+                    res = sceneDMT(uv, t, p1, p2);
+                } else if (typeId < 1.5) {
+                    res = sceneKaleido(uv, t, p1, p2);
+                } else if (typeId < 2.5) {
+                    res = sceneLiquid(uv, t, p1, p2);
+                } else if (typeId < 3.5) {
+                    res = sceneOrganic(uv, t, p1, p2);
+                } else if (typeId < 4.5) {
+                    res = sceneKIFS(uv, t, p1, p2);
+                } else {
+                    res = sceneMoire(uv, t, p1, p2);
+                }
+
+                float intensity = clamp(res.x, 0.0, 2.2);
+                float colorPhase = res.y + t * p2.y;
+
+                // Breathing luminance modulation
+                float breath = 0.92 + 0.14 * sin(t * p2.x * 1.5 + length(uv) * 2.0);
+                vec3 col = palette(colorPhase, pa, pb, pc, pd);
+
+                // Rich contrast & glowing highlights
+                col = pow(max(col, 0.0), vec3(1.05)) * intensity * breath;
+                return col;
+            }
+
+            void main() {
+                vec2 uv = (gl_FragCoord.xy - 0.5 * u_resolution.xy) / min(u_resolution.x, u_resolution.y);
+
+                // Psychedelic warp & zoom bloom surge during realm transitions
+                float surge = u_surge;
+                if (surge > 0.001) {
+                    float r = length(uv);
+                    uv *= rot(surge * 0.65 * (1.0 - r * 0.35));
+                    uv *= 1.0 - surge * 0.22;
+                }
+
+                // Subtle chromatic aberration offset
+                float chroma = mix(u_paramsA2.z, u_paramsB2.z, u_mix) + surge * 0.015;
+                vec2 dir = normalize(uv + vec2(0.0001));
+                vec2 uvR = uv + dir * chroma;
+                vec2 uvB = uv - dir * chroma;
+
+                vec3 colA, colB;
+
+                // Evaluate State A (skip if fully transitioned to B)
+                if (u_mix < 0.999) {
+                    float rA = evalRealm(uvR, u_time, u_typeA, u_paramsA1, u_paramsA2, u_palA_a, u_palA_b, u_palA_c, u_palA_d).r;
+                    float gA = evalRealm(uv,  u_time, u_typeA, u_paramsA1, u_paramsA2, u_palA_a, u_palA_b, u_palA_c, u_palA_d).g;
+                    float bA = evalRealm(uvB, u_time, u_typeA, u_paramsA1, u_paramsA2, u_palA_a, u_palA_b, u_palA_c, u_palA_d).b;
+                    colA = vec3(rA, gA, bA);
+                } else {
+                    colA = vec3(0.0);
+                }
+
+                // Evaluate State B (skip if fully on A)
+                if (u_mix > 0.001) {
+                    float rB = evalRealm(uvR, u_time, u_typeB, u_paramsB1, u_paramsB2, u_palB_a, u_palB_b, u_palB_c, u_palB_d).r;
+                    float gB = evalRealm(uv,  u_time, u_typeB, u_paramsB1, u_paramsB2, u_palB_a, u_palB_b, u_palB_c, u_palB_d).g;
+                    float bB = evalRealm(uvB, u_time, u_typeB, u_paramsB1, u_paramsB2, u_palB_a, u_palB_b, u_palB_c, u_palB_d).b;
+                    colB = vec3(rB, gB, bB);
+                } else {
+                    colB = vec3(0.0);
+                }
+
+                vec3 color = mix(colA, colB, u_mix);
+
+                // Subtle bloom surge during transition
+                color += surge * 0.22 * (color + 0.15);
+
+                // Filmic tone-mapping to keep neon highlights vivid without harsh clipping
+                color = color / (1.0 + color * 0.35);
+
+                // Gentle vignette for depth
+                float vig = 1.0 - 0.28 * dot(uv * 0.7, uv * 0.7);
+                color *= clamp(vig, 0.45, 1.0);
+
+                gl_FragColor = vec4(color, 1.0);
+            }
+        `;
+
+        // =========================================================================
+        // 3. APPLICATION STATE & RENDERER INITIALIZATION
+        // =========================================================================
+        const canvas = document.getElementById('visual-canvas');
+        const introOverlay = document.getElementById('intro-overlay');
+        const realmToast = document.getElementById('realm-toast');
+        const realmLabel = document.getElementById('realm-label');
+        const controlBar = document.getElementById('control-bar');
+        const btnShift = document.getElementById('btn-shift');
+        const btnAuto = document.getElementById('btn-auto');
+        const btnPlay = document.getElementById('btn-play');
+        const iconPause = document.getElementById('icon-pause');
+        const iconPlay = document.getElementById('icon-play');
+        const btnSpeed = document.getElementById('btn-speed');
+        const btnFullscreen = document.getElementById('btn-fullscreen');
+        const iconFsEnter = document.getElementById('icon-fs-enter');
+        const iconFsExit = document.getElementById('icon-fs-exit');
+        const btnToggleUi = document.getElementById('btn-toggle-ui');
+
+        const SPEEDS = [
+            { label: 'Slow', mult: 0.45 },
+            { label: 'Normal', mult: 1.0 },
+            { label: 'Hyper', mult: 2.15 }
+        ];
+
+        const appState = {
+            stateA: generateRealmState(),
+            stateB: null,
+            isTransitioning: false,
+            transitionStart: 0,
+            transitionDuration: 1800, // 1.8 seconds smooth morph
+            mix: 0.0,
+            simTime: Math.random() * 50.0,
+            lastFrameTime: performance.now(),
+            isPaused: false,
+            speedIndex: 1,
+            autoMorph: false,
+            autoMorphTimer: null,
+            uiVisible: true,
+            idleTimer: null,
+            toastTimer: null,
+            useWebGL: false
+        };
+        appState.stateB = appState.stateA;
+
+        // WebGL Setup
+        let gl = null;
+        let program = null;
+        let uniforms = {};
+        let ctx2d = null;
+
+        function initWebGL() {
+            try {
+                gl = canvas.getContext('webgl', {
+                    antialias: false,
+                    alpha: false,
+                    powerPreference: 'high-performance'
+                }) || canvas.getContext('experimental-webgl');
+
+                if (!gl) return false;
+
+                const compileShader = (type, src) => {
+                    const shader = gl.createShader(type);
+                    gl.shaderSource(shader, src);
+                    gl.compileShader(shader);
+                    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+                        console.error('Shader compile error:', gl.getShaderInfoLog(shader));
+                        gl.deleteShader(shader);
+                        return null;
+                    }
+                    return shader;
+                };
+
+                const vs = compileShader(gl.VERTEX_SHADER, VERTEX_SHADER_SRC);
+                const fs = compileShader(gl.FRAGMENT_SHADER, FRAGMENT_SHADER_SRC);
+                if (!vs || !fs) return false;
+
+                program = gl.createProgram();
+                gl.attachShader(program, vs);
+                gl.attachShader(program, fs);
+                gl.linkProgram(program);
+
+                if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+                    console.error('Program link error:', gl.getProgramInfoLog(program));
+                    return false;
+                }
+
+                gl.useProgram(program);
+
+                // Full-screen triangle quad
+                const buffer = gl.createBuffer();
+                gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+                gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+                    -1, -1,  1, -1, -1,  1,
+                    -1,  1,  1, -1,  1,  1
+                ]), gl.STATIC_DRAW);
+
+                const posLoc = gl.getAttribLocation(program, 'a_position');
+                gl.enableVertexAttribArray(posLoc);
+                gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+
+                // Cache uniform locations
+                const uNames = [
+                    'u_resolution', 'u_time', 'u_mix', 'u_surge',
+                    'u_typeA', 'u_paramsA1', 'u_paramsA2', 'u_palA_a', 'u_palA_b', 'u_palA_c', 'u_palA_d',
+                    'u_typeB', 'u_paramsB1', 'u_paramsB2', 'u_palB_a', 'u_palB_b', 'u_palB_c', 'u_palB_d'
+                ];
+                uNames.forEach(name => {
+                    uniforms[name] = gl.getUniformLocation(program, name);
+                });
+
+                return true;
+            } catch (err) {
+                console.warn('WebGL unavailable, falling back to Canvas 2D:', err);
+                return false;
+            }
+        }
+
+        function uploadStateUniforms(prefix, st) {
+            gl.uniform1f(uniforms[`u_type${prefix}`], st.type);
+            gl.uniform4fv(uniforms[`u_params${prefix}1`], st.params1);
+            gl.uniform4fv(uniforms[`u_params${prefix}2`], st.params2);
+            gl.uniform3fv(uniforms[`u_pal${prefix}_a`], st.palA);
+            gl.uniform3fv(uniforms[`u_pal${prefix}_b`], st.palB);
+            gl.uniform3fv(uniforms[`u_pal${prefix}_c`], st.palC);
+            gl.uniform3fv(uniforms[`u_pal${prefix}_d`], st.palD);
+        }
+
+        // =========================================================================
+        // 4. CANVAS 2D PROCEDURAL FALLBACK (IF WEBGL IS UNSUPPORTED)
+        // =========================================================================
+        function renderFallback2D(t) {
+            if (!ctx2d) return;
+            const w = canvas.width;
+            const h = canvas.height;
+            const cx = w * 0.5;
+            const cy = h * 0.5;
+            const maxR = Math.hypot(cx, cy);
+
+            ctx2d.fillStyle = 'rgba(6, 2, 14, 0.14)';
+            ctx2d.fillRect(0, 0, w, h);
+
+            const st = appState.mix > 0.5 ? appState.stateB : appState.stateA;
+            const folds = Math.max(4, Math.round(st.params1[0]));
+            const rotSpeed = st.params1[3];
+
+            ctx2d.save();
+            ctx2d.translate(cx, cy);
+            ctx2d.rotate(t * rotSpeed * 0.4);
+
+            for (let i = 0; i < folds; i++) {
+                ctx2d.rotate((Math.PI * 2) / folds);
+                const hue = (t * 45 + i * (360 / folds) + st.id) % 360;
+                ctx2d.strokeStyle = `hsla(${hue}, 95%, 60%, 0.45)`;
+                ctx2d.lineWidth = 2;
+
+                ctx2d.beginPath();
+                const r1 = maxR * (0.15 + 0.12 * Math.sin(t * 1.4 + i));
+                const r2 = maxR * (0.55 + 0.2 * Math.cos(t * 0.9 - i * 0.5));
+                ctx2d.moveTo(0, 0);
+                ctx2d.quadraticCurveTo(r1, r1 * 0.6, r2, 0);
+                ctx2d.stroke();
+            }
+            ctx2d.restore();
+        }
+
+        // =========================================================================
+        // 5. RESIZE & MAIN ANIMATION LOOP
+        // =========================================================================
+        function handleResize() {
+            // Cap devicePixelRatio at 2.0 for silky 60fps on high-DPI mobile & desktop
+            const dpr = Math.min(window.devicePixelRatio || 1, 2.0);
+            const width = Math.floor(window.innerWidth * dpr);
+            const height = Math.floor(window.innerHeight * dpr);
+
+            if (canvas.width !== width || canvas.height !== height) {
+                canvas.width = width;
+                canvas.height = height;
+                if (appState.useWebGL && gl) {
+                    gl.viewport(0, 0, width, height);
+                }
+            }
+        }
+
+        function easeInOutCubic(x) {
+            return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+        }
+
+        function animate(now) {
+            requestAnimationFrame(animate);
+
+            const dt = Math.min(0.1, (now - appState.lastFrameTime) / 1000);
+            appState.lastFrameTime = now;
+
+            if (!appState.isPaused) {
+                appState.simTime += dt * SPEEDS[appState.speedIndex].mult;
+            }
+
+            // Update transition progress
+            let surge = 0.0;
+            if (appState.isTransitioning) {
+                const elapsed = now - appState.transitionStart;
+                const rawT = Math.min(1.0, elapsed / appState.transitionDuration);
+                appState.mix = easeInOutCubic(rawT);
+                surge = Math.sin(rawT * Math.PI);
+
+                if (rawT >= 1.0) {
+                    appState.stateA = appState.stateB;
+                    appState.mix = 0.0;
+                    appState.isTransitioning = false;
+                    if (appState.useWebGL) {
+                        uploadStateUniforms('A', appState.stateA);
+                    }
+                }
+            }
+
+            if (appState.useWebGL && gl) {
+                gl.uniform2f(uniforms.u_resolution, canvas.width, canvas.height);
+                gl.uniform1f(uniforms.u_time, appState.simTime);
+                gl.uniform1f(uniforms.u_mix, appState.mix);
+                gl.uniform1f(uniforms.u_surge, surge);
+                gl.drawArrays(gl.TRIANGLES, 0, 6);
+            } else {
+                renderFallback2D(appState.simTime);
+            }
+        }
+
+        // =========================================================================
+        // 6. REALM SHIFTING & UI INTERACTIONS
+        // =========================================================================
+        function showRealmToast(state) {
+            realmLabel.textContent = `REALM #${state.id} · ${state.name}`;
+            realmToast.classList.remove('ui-hidden');
+            clearTimeout(appState.toastTimer);
+            appState.toastTimer = setTimeout(() => {
+                realmToast.classList.add('ui-hidden');
+            }, 2500);
+        }
+
+        function shiftRealm() {
+            // If already mid-transition, snap State A to current State B before starting new morph
+            if (appState.isTransitioning) {
+                appState.stateA = appState.stateB;
+                if (appState.useWebGL) {
+                    uploadStateUniforms('A', appState.stateA);
+                }
+            }
+
+            const nextRealm = generateRealmState(appState.stateA.type);
+            appState.stateB = nextRealm;
+            appState.mix = 0.0;
+            appState.isTransitioning = true;
+            appState.transitionStart = performance.now();
+
+            if (appState.useWebGL) {
+                uploadStateUniforms('B', appState.stateB);
+            }
+
+            // Dismiss initial hint immediately on first interaction
+            introOverlay.classList.add('ui-hidden');
+            showRealmToast(nextRealm);
+
+            // Reset auto-morph countdown if active
+            if (appState.autoMorph) {
+                resetAutoMorphTimer();
+            }
+        }
+
+        function resetAutoMorphTimer() {
+            clearInterval(appState.autoMorphTimer);
+            if (appState.autoMorph) {
+                appState.autoMorphTimer = setInterval(() => {
+                    if (!appState.isPaused) {
+                        shiftRealm();
+                    }
+                }, 12000);
+            }
+        }
+
+        // Auto-hide control bar when idle
+        function wakeControls() {
+            if (!appState.uiVisible) return;
+            controlBar.classList.remove('ui-hidden');
+            clearTimeout(appState.idleTimer);
+            appState.idleTimer = setTimeout(() => {
+                controlBar.classList.add('ui-hidden');
+            }, 4500);
+        }
+
+        // =========================================================================
+        // 7. EVENT LISTENERS (DESKTOP SPACEBAR + MOBILE TAP + CONTROLS)
+        // =========================================================================
+
+        // Keyboard: Spacebar shifts realm
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                shiftRealm();
+            }
+        });
+
+        // Unified Pointer handling on Canvas (cleanly supports both mouse click and mobile tap without double-firing)
+        let pointerDownPos = null;
+        canvas.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0 && e.pointerType === 'mouse') return;
+            pointerDownPos = { x: e.clientX, y: e.clientY, time: performance.now() };
+        });
+
+        canvas.addEventListener('pointerup', (e) => {
+            if (!pointerDownPos) return;
+            const dx = e.clientX - pointerDownPos.x;
+            const dy = e.clientY - pointerDownPos.y;
+            const dt = performance.now() - pointerDownPos.time;
+            pointerDownPos = null;
+
+            // Treat as a tap/click if minimal movement
+            if (Math.hypot(dx, dy) < 20 && dt < 600) {
+                shiftRealm();
+            }
+        });
+
+        // Wake controls on mouse movement
+        window.addEventListener('mousemove', () => {
+            wakeControls();
+        }, { passive: true });
+
+        // Prevent UI buttons from triggering canvas tap-to-shift
+        const stopProp = (e) => e.stopPropagation();
+        document.getElementById('controls-wrapper').addEventListener('pointerdown', stopProp);
+        document.getElementById('controls-wrapper').addEventListener('pointerup', stopProp);
+        document.getElementById('controls-wrapper').addEventListener('click', stopProp);
+
+        // Control Bar Buttons
+        btnShift.addEventListener('click', () => {
+            shiftRealm();
+            wakeControls();
+        });
+
+        btnAuto.addEventListener('click', () => {
+            appState.autoMorph = !appState.autoMorph;
+            btnAuto.classList.toggle('active', appState.autoMorph);
+            resetAutoMorphTimer();
+            wakeControls();
+        });
+
+        btnPlay.addEventListener('click', () => {
+            appState.isPaused = !appState.isPaused;
+            iconPause.classList.toggle('hidden', appState.isPaused);
+            iconPlay.classList.toggle('hidden', !appState.isPaused);
+            btnPlay.classList.toggle('active', appState.isPaused);
+            wakeControls();
+        });
+
+        btnSpeed.addEventListener('click', () => {
+            appState.speedIndex = (appState.speedIndex + 1) % SPEEDS.length;
+            btnSpeed.textContent = SPEEDS[appState.speedIndex].label;
+            wakeControls();
+        });
+
+        btnFullscreen.addEventListener('click', () => {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen?.().catch(() => {});
+            } else {
+                document.exitFullscreen?.().catch(() => {});
+            }
+            wakeControls();
+        });
+
+        document.addEventListener('fullscreenchange', () => {
+            const isFs = !!document.fullscreenElement;
+            iconFsEnter.classList.toggle('hidden', isFs);
+            iconFsExit.classList.toggle('hidden', !isFs);
+        });
+
+        btnToggleUi.addEventListener('click', () => {
+            const isCurrentlyHidden = controlBar.classList.contains('ui-hidden');
+            if (isCurrentlyHidden) {
+                appState.uiVisible = true;
+                wakeControls();
+            } else {
+                appState.uiVisible = false;
+                clearTimeout(appState.idleTimer);
+                controlBar.classList.add('ui-hidden');
+            }
+        });
+
+        window.addEventListener('resize', handleResize);
+
+        // =========================================================================
+        // 8. BOOTSTRAP
+        // =========================================================================
+        window.onload = () => {
+            appState.useWebGL = initWebGL();
+            if (!appState.useWebGL) {
+                ctx2d = canvas.getContext('2d');
+            }
+
+            handleResize();
+
+            if (appState.useWebGL) {
+                uploadStateUniforms('A', appState.stateA);
+                uploadStateUniforms('B', appState.stateB);
+            }
+
+            // Fade out initial hint after 4 seconds
+            setTimeout(() => {
+                introOverlay.classList.add('ui-hidden');
+            }, 4000);
+
+            // Start idle timer for control bar
+            wakeControls();
+
+            // Start 60fps render loop
+            appState.lastFrameTime = performance.now();
+            requestAnimationFrame(animate);
+        };
+    })();
+    </script>
+</body>
+</html>
